@@ -175,7 +175,7 @@ public class StreamView extends SurfaceView {
                         : null;
                 boolean res = super.finishComposingText();
                 if (pending != null && pending.length() > 0 && inputCallbacks != null) {
-                    inputCallbacks.handleCommitText(pending);
+                    inputCallbacks.handleCommitText(pending.toString());
                 }
                 return res;
             }

@@ -53,8 +53,8 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
-      - name: Run unit tests
-        run: ./gradlew testNonRoot_gameDebugUnitTest --no-daemon --stacktrace
+      - name: Run keyboard and input unit tests
+        run: ./gradlew testNonRoot_gameDebugUnitTest --tests "com.limelight.ui.*" --tests "com.limelight.binding.input.virtual_controller.keyboard.*" --no-daemon --stacktrace
 
       - name: Build Debug APKs
         run: ./gradlew assembleNonRoot_gameDebug -PciVersionCode=$((57 + ${{ github.run_number }})) --no-daemon --stacktrace

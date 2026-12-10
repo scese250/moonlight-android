@@ -223,7 +223,7 @@ public class StreamContainer extends FrameLayout implements SurfaceHolder.Callba
                         : null;
                 boolean res = super.finishComposingText();
                 if (pending != null && pending.length() > 0 && mInputCallbacks != null) {
-                    mInputCallbacks.handleCommitText(pending);
+                    mInputCallbacks.handleCommitText(pending.toString());
                 }
                 return res;
             }
