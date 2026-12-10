@@ -3,8 +3,12 @@ package com.limelight.ui;
 import android.content.Context;
 import android.graphics.PixelFormat;
 import android.opengl.GLSurfaceView;
+import android.text.Editable;
+import android.text.InputType;
+import android.text.SpannableStringBuilder;
 import android.util.AttributeSet;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.Surface;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
@@ -49,6 +53,7 @@ public class StreamContainer extends FrameLayout implements SurfaceHolder.Callba
     private StreamMode renderMode = null;
     private InputCallbacks mInputCallbacks;
     private boolean commitTextEnabled = false;
+    private final SpannableStringBuilder inputEditable = new SpannableStringBuilder();
 
     private double desiredAspectRatio;
     private boolean fillDisplay = false;
@@ -178,6 +183,12 @@ public class StreamContainer extends FrameLayout implements SurfaceHolder.Callba
     }
 
     @Override
+    public boolean onTouchEvent(MotionEvent event) {
+        // Never consume touch events here so they always reach backgroundTouchView.
+        return false;
+    }
+
+    @Override
     public boolean onCheckIsTextEditor() {
         return commitTextEnabled || super.onCheckIsTextEditor();
     }
@@ -187,18 +198,80 @@ public class StreamContainer extends FrameLayout implements SurfaceHolder.Callba
         if (!commitTextEnabled) {
             return super.onCreateInputConnection(outAttrs);
         }
-        outAttrs.inputType = android.text.InputType.TYPE_CLASS_TEXT;
-        outAttrs.imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI;
-        return new BaseInputConnection(this, false) {
+        outAttrs.inputType = InputType.TYPE_CLASS_TEXT
+                | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+                | InputType.TYPE_TEXT_FLAG_AUTO_CORRECT;
+        outAttrs.imeOptions = EditorInfo.IME_ACTION_SEND
+                | EditorInfo.IME_FLAG_NO_EXTRACT_UI
+                | EditorInfo.IME_FLAG_NO_FULLSCREEN;
+
+        return new BaseInputConnection(this, true) {
+            @Override
+            public Editable getEditable() {
+                return inputEditable;
+            }
+
             @Override
             public boolean commitText(CharSequence text, int newCursorPosition) {
-                return mInputCallbacks != null && mInputCallbacks.handleCommitText(text) || super.commitText(text, newCursorPosition);
+                super.commitText(text, newCursorPosition);
+                trimEditableBuffer();
+                if (mInputCallbacks != null && mInputCallbacks.handleCommitText(text)) {
+                    return true;
+                }
+                return true;
             }
+
+            @Override
+            public boolean finishComposingText() {
+                int start = BaseInputConnection.getComposingSpanStart(inputEditable);
+                int end = BaseInputConnection.getComposingSpanEnd(inputEditable);
+                CharSequence pending = (start >= 0 && end > start)
+                        ? inputEditable.subSequence(start, end)
+                        : null;
+                boolean res = super.finishComposingText();
+                if (pending != null && pending.length() > 0 && mInputCallbacks != null) {
+                    mInputCallbacks.handleCommitText(pending.toString());
+                }
+                return res;
+            }
+
             @Override
             public boolean deleteSurroundingText(int beforeLength, int afterLength) {
-                return mInputCallbacks != null && mInputCallbacks.handleDeleteSurroundingText(beforeLength, afterLength) || super.deleteSurroundingText(beforeLength, afterLength);
+                super.deleteSurroundingText(beforeLength, afterLength);
+                if (mInputCallbacks != null && mInputCallbacks.handleDeleteSurroundingText(beforeLength, afterLength)) {
+                    return true;
+                }
+                return true;
+            }
+
+            @Override
+            public boolean deleteSurroundingTextInCodePoints(int beforeLength, int afterLength) {
+                super.deleteSurroundingTextInCodePoints(beforeLength, afterLength);
+                if (mInputCallbacks != null && mInputCallbacks.handleDeleteSurroundingText(beforeLength, afterLength)) {
+                    return true;
+                }
+                return true;
+            }
+
+            @Override
+            public boolean performEditorAction(int actionCode) {
+                if ((actionCode == EditorInfo.IME_ACTION_SEND
+                        || actionCode == EditorInfo.IME_ACTION_DONE
+                        || actionCode == EditorInfo.IME_ACTION_GO) && mInputCallbacks != null) {
+                    mInputCallbacks.handleKeyDown(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER));
+                    mInputCallbacks.handleKeyUp(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER));
+                    return true;
+                }
+                return super.performEditorAction(actionCode);
             }
         };
+    }
+
+    private void trimEditableBuffer() {
+        int excess = inputEditable.length() - 512;
+        if (excess > 0) {
+            inputEditable.delete(0, excess);
+        }
     }
 
     public void setOnSurfaceAvailable(Runnable callback) {

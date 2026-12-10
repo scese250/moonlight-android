@@ -729,4 +729,24 @@
 
     <string name="title_checkbox_full_screen">Enable Full Screen</string>
     <string name="summary_checkbox_full_screen">Hide system bars with immersive mode</string>
+
+    <string name="soft_kb_paste">Paste</string>
+    <string name="soft_kb_mode_live">Live</string>
+    <string name="soft_kb_mode_draft">Draft</string>
+    <string name="soft_kb_native">Native</string>
+    <string name="soft_kb_close">Close</string>
+    <string name="soft_kb_enter">Enter</string>
+    <string name="soft_kb_send">Send</string>
+    <string name="soft_kb_hint_live">Type here (sent live to PC)</string>
+    <string name="soft_kb_hint_draft">Compose text and tap Send</string>
+    <string name="virtual_keyboard_drag">Move</string>
+
+    <string name="title_enable_soft_keyboard_bar">Show input bar above soft keyboard</string>
+    <string name="summary_enable_soft_keyboard_bar">Display a floating input box and PC shortcut keys above the Android keyboard.</string>
+    <string name="title_soft_keyboard_live_mode">Start input bar in Live mode</string>
+    <string name="summary_soft_keyboard_live_mode">Forward characters and corrections as you type instead of waiting for Send.</string>
+    <string name="title_pan_screen_on_keyboard">Pan stream when keyboard opens</string>
+    <string name="summary_pan_screen_on_keyboard">Shift the stream upward while the Android keyboard is visible so bottom fields stay readable.</string>
+    <string name="title_compact_native_keyboard">Compact native virtual keyboard</string>
+    <string name="summary_compact_native_keyboard">Hide the F1-F12 row by default to make letter keys taller.</string>
 </resources>

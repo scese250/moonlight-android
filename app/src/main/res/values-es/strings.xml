@@ -294,4 +294,24 @@
     <string name="title_checkbox_remember_zoom_pan">Recordar zoom y desplazamiento</string>
     <string name="summary_checkbox_remember_zoom_pan">Guarda la posición de zoom y desplazamiento entre sesiones.</string>
     <string name="title_edit_profile">Editar perfil</string>
+
+    <string name="soft_kb_paste">Pegar</string>
+    <string name="soft_kb_mode_live">Directo</string>
+    <string name="soft_kb_mode_draft">Borrador</string>
+    <string name="soft_kb_native">Nativo</string>
+    <string name="soft_kb_close">Cerrar</string>
+    <string name="soft_kb_enter">Intro</string>
+    <string name="soft_kb_send">Enviar</string>
+    <string name="soft_kb_hint_live">Escribe aquí (envío en tiempo real)</string>
+    <string name="soft_kb_hint_draft">Redacta el texto y pulsa Enviar</string>
+    <string name="virtual_keyboard_drag">Mover</string>
+
+    <string name="title_enable_soft_keyboard_bar">Barra de texto sobre el teclado de Android</string>
+    <string name="summary_enable_soft_keyboard_bar">Muestra un cuadro de texto flotante y teclas rápidas de PC encima del teclado.</string>
+    <string name="title_soft_keyboard_live_mode">Iniciar barra en modo Directo</string>
+    <string name="summary_soft_keyboard_live_mode">Envía los caracteres y correcciones conforme escribes en lugar de esperar a pulsar Enviar.</string>
+    <string name="title_pan_screen_on_keyboard">Desplazar imagen al abrir el teclado</string>
+    <string name="summary_pan_screen_on_keyboard">Sube la imagen del escritorio mientras el teclado de Android está abierto para ver la parte inferior.</string>
+    <string name="title_compact_native_keyboard">Teclado nativo en modo compacto</string>
+    <string name="summary_compact_native_keyboard">Oculta por defecto la fila F1-F12 para que las teclas de letras sean más altas.</string>
 </resources>

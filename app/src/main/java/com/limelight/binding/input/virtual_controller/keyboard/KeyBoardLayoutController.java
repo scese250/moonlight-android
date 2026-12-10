@@ -6,7 +6,6 @@ package com.limelight.binding.input.virtual_controller.keyboard;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
-import android.content.res.Configuration;
 import android.graphics.Color;
 import android.os.Build;
 import android.os.Handler;
@@ -29,17 +28,128 @@ import com.limelight.Game;
 import com.limelight.R;
 import com.limelight.preferences.PreferenceConfiguration;
 
-import java.util.BitSet;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 public class KeyBoardLayoutController {
     private static final Set<Integer> MODIFIER_KEY_CODES = new HashSet<>();
     private static final Set<Integer> SPECIAL_KEY_CODES = new HashSet<>();
+    private static final Set<Integer> REPEATABLE_KEY_CODES = new HashSet<>();
     private static final long POPUP_DURATION_MS = 75;
+    private static final long LONG_CLICK_LOCK_MS = 300;
+    private static final long DOUBLE_TAP_LOCK_MS = 350;
+    private static final long REPEAT_INITIAL_DELAY_MS = 350;
+    private static final long REPEAT_INTERVAL_MS = 55;
 
-    private final long timerLongClickTimeout = 300;
+    public enum ModifierMode {
+        IDLE,
+        ONE_SHOT,
+        LOCKED
+    }
+
+    /**
+     * Tracks modifier state transitions (IDLE -> ONE_SHOT -> LOCKED -> IDLE).
+     */
+    public static class ModifierStateTracker {
+        private final Map<Integer, ModifierMode> states = new HashMap<>();
+        private final Map<Integer, Long> downTimestamps = new HashMap<>();
+        private final Map<Integer, Long> lastTapTimestamps = new HashMap<>();
+        private final Map<Integer, Boolean> activeHold = new HashMap<>();
+        private final Set<Integer> consumedWhileHeld = new HashSet<>();
+        private final Set<Integer> clearOnUp = new HashSet<>();
+
+        public void onModifierDown(int keyCode, long nowMs) {
+            ModifierMode current = getMode(keyCode);
+            downTimestamps.put(keyCode, nowMs);
+            activeHold.put(keyCode, true);
+            consumedWhileHeld.remove(keyCode);
+
+            if (current == ModifierMode.LOCKED) {
+                clearOnUp.add(keyCode);
+            } else if (current == ModifierMode.ONE_SHOT) {
+                Long lastTap = lastTapTimestamps.get(keyCode);
+                if (lastTap != null && (nowMs - lastTap) <= DOUBLE_TAP_LOCK_MS) {
+                    states.put(keyCode, ModifierMode.LOCKED);
+                    clearOnUp.remove(keyCode);
+                } else {
+                    clearOnUp.add(keyCode);
+                }
+            } else {
+                clearOnUp.remove(keyCode);
+            }
+        }
+
+        public boolean onModifierLongPress(int keyCode) {
+            if (!Boolean.TRUE.equals(activeHold.get(keyCode))) {
+                return false;
+            }
+            states.put(keyCode, ModifierMode.LOCKED);
+            clearOnUp.remove(keyCode);
+            return true;
+        }
+
+        /**
+         * @return true if the modifier key should remain held (ONE_SHOT or LOCKED) after release.
+         */
+        public boolean onModifierUp(int keyCode, long nowMs) {
+            activeHold.put(keyCode, false);
+            if (consumedWhileHeld.remove(keyCode)) {
+                states.put(keyCode, ModifierMode.IDLE);
+                clearOnUp.remove(keyCode);
+                return false;
+            }
+            if (clearOnUp.remove(keyCode)) {
+                states.put(keyCode, ModifierMode.IDLE);
+                return false;
+            }
+            if (getMode(keyCode) == ModifierMode.LOCKED) {
+                return true;
+            }
+            states.put(keyCode, ModifierMode.ONE_SHOT);
+            lastTapTimestamps.put(keyCode, nowMs);
+            return true;
+        }
+
+        public List<Integer> onNonModifierKeyPressed() {
+            List<Integer> toRelease = new ArrayList<>();
+            for (Map.Entry<Integer, Boolean> entry : activeHold.entrySet()) {
+                if (Boolean.TRUE.equals(entry.getValue())) {
+                    consumedWhileHeld.add(entry.getKey());
+                }
+            }
+            for (Map.Entry<Integer, ModifierMode> entry : states.entrySet()) {
+                if (entry.getValue() == ModifierMode.ONE_SHOT) {
+                    entry.setValue(ModifierMode.IDLE);
+                    toRelease.add(entry.getKey());
+                }
+            }
+            return toRelease;
+        }
+
+        public ModifierMode getMode(int keyCode) {
+            ModifierMode mode = states.get(keyCode);
+            return mode == null ? ModifierMode.IDLE : mode;
+        }
+
+        public boolean isActive(int keyCode) {
+            return getMode(keyCode) != ModifierMode.IDLE;
+        }
+
+        public void resetAll() {
+            states.clear();
+            downTimestamps.clear();
+            lastTapTimestamps.clear();
+            activeHold.clear();
+            consumedWhileHeld.clear();
+            clearOnUp.clear();
+        }
+    }
+
     private final Context context;
     private final PreferenceConfiguration prefConfig;
     private ViewCallbacks viewCallbacks;
@@ -50,6 +160,23 @@ public class KeyBoardLayoutController {
     private PopupWindow keyPopup;
     private TextView keyPopupText;
     private Runnable hidePopupRunnable;
+
+    private View fnRowView;
+    private View esRowView;
+    private TextView fnToggleBtn;
+    private TextView esToggleBtn;
+    private boolean showFnRow;
+    private boolean showEsRow = false;
+
+    private final ModifierStateTracker modifierTracker = new ModifierStateTracker();
+    private final Map<Integer, View> modifierViews = new HashMap<>();
+    private final Map<Integer, Runnable> longClickRunnables = new HashMap<>();
+    private Runnable activeRepeatRunnable;
+    private float dragStartRawX;
+    private float dragStartRawY;
+    private float dragStartTranslationX;
+    private float dragStartTranslationY;
+    private long lastDragTapTime = 0;
 
     static {
         MODIFIER_KEY_CODES.add(KeyEvent.KEYCODE_ALT_LEFT);
@@ -77,36 +204,44 @@ public class KeyBoardLayoutController {
         SPECIAL_KEY_CODES.add(KeyEvent.KEYCODE_PAGE_DOWN);
         SPECIAL_KEY_CODES.add(KeyEvent.KEYCODE_MOVE_HOME);
         SPECIAL_KEY_CODES.add(KeyEvent.KEYCODE_MOVE_END);
+
+        REPEATABLE_KEY_CODES.add(KeyEvent.KEYCODE_DEL);
+        REPEATABLE_KEY_CODES.add(KeyEvent.KEYCODE_FORWARD_DEL);
+        REPEATABLE_KEY_CODES.add(KeyEvent.KEYCODE_SPACE);
+        REPEATABLE_KEY_CODES.add(KeyEvent.KEYCODE_DPAD_UP);
+        REPEATABLE_KEY_CODES.add(KeyEvent.KEYCODE_DPAD_DOWN);
+        REPEATABLE_KEY_CODES.add(KeyEvent.KEYCODE_DPAD_LEFT);
+        REPEATABLE_KEY_CODES.add(KeyEvent.KEYCODE_DPAD_RIGHT);
     }
 
-    private static final HashMap<Integer, Runnable> longClickRunnables = new HashMap<>();
-
-    private final BitSet modifierKeyStates = new BitSet();
-
     public boolean isModifierKeyPressed(int keyCode) {
-        return modifierKeyStates.get(keyCode);
+        return modifierTracker.isActive(keyCode);
     }
 
     private boolean isModifierKey(int keyCode) {
-        if (prefConfig.stickyModifierKey) {
-            return MODIFIER_KEY_CODES.contains(keyCode);
-        }
-
-        return false;
+        return prefConfig.stickyModifierKey && MODIFIER_KEY_CODES.contains(keyCode);
     }
 
     private boolean isSpecialKey(int keyCode) {
         return SPECIAL_KEY_CODES.contains(keyCode) || MODIFIER_KEY_CODES.contains(keyCode);
     }
 
+    private boolean isShiftActive() {
+        return modifierTracker.isActive(KeyEvent.KEYCODE_SHIFT_LEFT)
+                || modifierTracker.isActive(KeyEvent.KEYCODE_SHIFT_RIGHT);
+    }
+
     public KeyBoardLayoutController(FrameLayout layout, final Context context, PreferenceConfiguration prefConfig) {
         this.frame_layout = layout;
         this.context = context;
         this.prefConfig = prefConfig;
+        this.showFnRow = !prefConfig.compactNativeKeyboard;
         this.keyboardView = (LinearLayout) LayoutInflater.from(context).inflate(R.layout.layout_axixi_keyboard, null);
         this.handler = new Handler(Looper.getMainLooper());
         initKeyPopup();
+        initHeaderControls();
         initKeyboard();
+        applyRowVisibility();
     }
 
     public void setViewCallbacks(ViewCallbacks viewCallbacks) {
@@ -117,86 +252,107 @@ public class KeyBoardLayoutController {
         return handler;
     }
 
+    private void initHeaderControls() {
+        fnRowView = keyboardView.findViewById(R.id.axKeyboardFnRow);
+        esRowView = keyboardView.findViewById(R.id.axKeyboardEsRow);
+        fnToggleBtn = keyboardView.findViewById(R.id.axKeyboardBtnFn);
+        esToggleBtn = keyboardView.findViewById(R.id.axKeyboardBtnEs);
+    }
+
+    private void applyRowVisibility() {
+        if (fnRowView != null) {
+            fnRowView.setVisibility(showFnRow ? View.VISIBLE : View.GONE);
+        }
+        if (esRowView != null) {
+            esRowView.setVisibility(showEsRow ? View.VISIBLE : View.GONE);
+        }
+        if (fnToggleBtn != null) {
+            fnToggleBtn.setBackgroundResource(showFnRow ? R.drawable.bg_ax_keyboard_button_oneshot : R.drawable.bg_ax_keyboard_button);
+        }
+        if (esToggleBtn != null) {
+            esToggleBtn.setBackgroundResource(showEsRow ? R.drawable.bg_ax_keyboard_button_oneshot : R.drawable.bg_ax_keyboard_button);
+        }
+    }
+
     private void initKeyboard() {
         @SuppressLint("ClickableViewAccessibility")
         View.OnTouchListener touchListener = (View v, MotionEvent event) -> {
-            int eventAction = event.getAction();
+            int eventAction = event.getActionMasked();
             String tag = (String) v.getTag();
+            if (tag == null) {
+                return false;
+            }
             if (TextUtils.equals("hide", tag)) {
                 if (eventAction == MotionEvent.ACTION_UP || eventAction == MotionEvent.ACTION_CANCEL) {
                     hide();
                 }
                 return true;
             }
+            if (TextUtils.equals("ctrl_fn", tag)) {
+                if (eventAction == MotionEvent.ACTION_UP) {
+                    showFnRow = !showFnRow;
+                    applyRowVisibility();
+                }
+                return true;
+            }
+            if (TextUtils.equals("ctrl_es", tag)) {
+                if (eventAction == MotionEvent.ACTION_UP) {
+                    showEsRow = !showEsRow;
+                    applyRowVisibility();
+                }
+                return true;
+            }
+            if (TextUtils.equals("ctrl_ime", tag)) {
+                if (eventAction == MotionEvent.ACTION_UP) {
+                    hide();
+                    if (Game.instance != null) {
+                        Game.instance.toggleKeyboard();
+                    }
+                }
+                return true;
+            }
+            if (TextUtils.equals("ctrl_drag", tag)) {
+                return handleDragTouch(v, event);
+            }
+            if (tag.startsWith("utf8:")) {
+                return handleUtf8KeyTouch(v, eventAction, tag.substring(5));
+            }
 
-            int keyCode = Integer.parseInt(tag);
-            int keyAction;
+            int keyCode;
+            try {
+                keyCode = Integer.parseInt(tag);
+            } catch (NumberFormatException ignored) {
+                return false;
+            }
+
             boolean _isModifierKey = isModifierKey(keyCode);
             boolean _isSpecialKey = isSpecialKey(keyCode);
-            switch (event.getAction()) {
+            long now = System.currentTimeMillis();
+
+            if (_isModifierKey) {
+                return handleModifierTouch(v, eventAction, keyCode, now);
+            }
+
+            int keyAction;
+            switch (eventAction) {
                 case MotionEvent.ACTION_DOWN:
-                    if (_isModifierKey && isModifierKeyPressed(keyCode)) {
-                        modifierKeyStates.clear(keyCode);
-                        return true;
+                case MotionEvent.ACTION_POINTER_DOWN:
+                    if (!_isSpecialKey) {
+                        showKeyPopup(v, keyCode);
                     }
-
-                    // Key popup
-                    if (!TextUtils.equals("hide", tag) && !_isSpecialKey) {
-                        String popupText;
-                        KeyEvent tempEvent = new KeyEvent(KeyEvent.ACTION_DOWN, keyCode);
-                        int unicodeChar = tempEvent.getUnicodeChar(0);
-
-                        if (unicodeChar != 0) {
-                            popupText = String.valueOf((char) unicodeChar);
-                        } else {
-                            popupText = KeyEvent.keyCodeToString(keyCode).replace("KEYCODE_", "");
-                        }
-
-                        keyPopupText.setText(popupText);
-
-                        // Force layout measurement
-                        keyPopupText.measure(
-                                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
-                                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
-                        );
-
-                        int popupWidth = keyPopupText.getMeasuredWidth();
-
-                        // Calculate position using the measured width
-                        int[] location = new int[2];
-                        v.getLocationInWindow(location);
-
-                        // Center the popup over the key
-                        int x = location[0] + (v.getWidth() - popupWidth) / 2;
-
-                        // Show the popup above the key
-                        int y = (int) (location[1] - v.getHeight() * 1.5);
-
-                        keyPopup.update(x, y, popupWidth, ViewGroup.LayoutParams.WRAP_CONTENT);
-
-                        if (keyPopup.isShowing()) {
-                            keyPopup.update(x, y, popupWidth, ViewGroup.LayoutParams.WRAP_CONTENT);
-                        } else {
-                            keyPopup.showAtLocation(v, Gravity.NO_GRAVITY, x, y);
-                        }
-                    }
-
                     keyAction = KeyEvent.ACTION_DOWN;
+                    startKeyRepeatIfEligible(keyCode);
                     break;
 
                 case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_POINTER_UP:
                 case MotionEvent.ACTION_CANCEL:
-                    if (_isModifierKey && isModifierKeyPressed(keyCode)) {
-                        return true;
-                    }
-
-                    // Remove any pending hide operations
+                    cancelKeyRepeat();
                     handler.removeCallbacks(hidePopupRunnable);
-                    // Schedule a new hide operation
                     handler.postDelayed(hidePopupRunnable, POPUP_DURATION_MS);
-
                     keyAction = KeyEvent.ACTION_UP;
                     break;
+
                 default:
                     return false;
             }
@@ -205,61 +361,270 @@ public class KeyBoardLayoutController {
             keyEvent.setSource(0);
             sendKeyEvent(keyEvent);
 
-            if (_isModifierKey) {
-                Runnable longClickRunnable = longClickRunnables.get(keyCode);
-                if (longClickRunnable != null) {
-                    getHandler().removeCallbacks(longClickRunnable);
-                    if (keyAction == KeyEvent.ACTION_DOWN) {
-                        getHandler().postDelayed(longClickRunnable, timerLongClickTimeout);
-                    }
-                }
-            }
-
             if (keyAction == KeyEvent.ACTION_DOWN) {
-                if (prefConfig.enableKeyboardVibrate) {
-                    keyboardView.performHapticFeedback(
-                            HapticFeedbackConstants.VIRTUAL_KEY,
-                            HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING |
-                                    HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING
-                    );
-                }
+                triggerKeyDownHaptic();
                 v.setBackgroundResource(R.drawable.bg_ax_keyboard_button_confirm);
             } else {
-                if (prefConfig.enableKeyboardVibrate) {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
-                        keyboardView.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY_RELEASE);
-                    } else {
-                        keyboardView.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-                    }
-                }
+                triggerKeyUpHaptic();
                 v.setBackgroundResource(R.drawable.bg_ax_keyboard_button);
+                releaseOneShotModifiers();
             }
             return true;
         };
+
         for (int i = 0; i < keyboardView.getChildCount(); i++) {
-            LinearLayout keyboardRow = (LinearLayout) keyboardView.getChildAt(i);
+            View rowChild = keyboardView.getChildAt(i);
+            if (!(rowChild instanceof LinearLayout)) {
+                continue;
+            }
+            LinearLayout keyboardRow = (LinearLayout) rowChild;
             for (int j = 0; j < keyboardRow.getChildCount(); j++) {
                 View child = keyboardRow.getChildAt(j);
-                keyboardRow.getChildAt(j).setOnTouchListener(touchListener);
-                String keyTag = (String) child.getTag();
-                if (keyTag.equals("hide")) {
+                Object rawTag = child.getTag();
+                if (!(rawTag instanceof String)) {
                     continue;
                 }
-                int keycode = Integer.parseInt((String) child.getTag());
-                if (isModifierKey(keycode)) {
-                    longClickRunnables.put(keycode, () -> {
-                        modifierKeyStates.set(keycode);
-                        if (prefConfig.enableKeyboardVibrate) {
-                            child.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
-                        }
-                    });
+                String keyTag = (String) rawTag;
+                child.setOnTouchListener(touchListener);
+                if (keyTag.startsWith("ctrl_") || keyTag.startsWith("utf8:") || TextUtils.equals("hide", keyTag)) {
+                    continue;
+                }
+                try {
+                    int keycode = Integer.parseInt(keyTag);
+                    if (isModifierKey(keycode)) {
+                        modifierViews.put(keycode, child);
+                        longClickRunnables.put(keycode, () -> {
+                            if (modifierTracker.onModifierLongPress(keycode)) {
+                                updateModifierVisual(keycode);
+                                if (prefConfig.enableKeyboardVibrate) {
+                                    child.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                                }
+                            }
+                        });
+                    }
+                } catch (NumberFormatException ignored) {
                 }
             }
         }
     }
 
+    private boolean handleDragTouch(View v, MotionEvent event) {
+        switch (event.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                dragStartRawX = event.getRawX();
+                dragStartRawY = event.getRawY();
+                dragStartTranslationX = keyboardView.getTranslationX();
+                dragStartTranslationY = keyboardView.getTranslationY();
+                v.setBackgroundResource(R.drawable.bg_ax_keyboard_button_confirm);
+                long now = System.currentTimeMillis();
+                if (now - lastDragTapTime < 300) {
+                    keyboardView.setTranslationX(0f);
+                    keyboardView.setTranslationY(0f);
+                    lastDragTapTime = 0;
+                } else {
+                    lastDragTapTime = now;
+                }
+                return true;
+
+            case MotionEvent.ACTION_MOVE:
+                float dx = event.getRawX() - dragStartRawX;
+                float dy = event.getRawY() - dragStartRawY;
+                float newTx = dragStartTranslationX + dx;
+                float newTy = dragStartTranslationY + dy;
+
+                if (frame_layout != null && frame_layout.getHeight() > 0) {
+                    float minTx = -keyboardView.getLeft();
+                    float maxTx = frame_layout.getWidth() - keyboardView.getRight();
+                    float minTy = -keyboardView.getTop();
+                    float maxTy = frame_layout.getHeight() - keyboardView.getBottom();
+                    newTx = Math.max(minTx, Math.min(newTx, maxTx));
+                    newTy = Math.max(minTy, Math.min(newTy, maxTy));
+                }
+                keyboardView.setTranslationX(newTx);
+                keyboardView.setTranslationY(newTy);
+                return true;
+
+            case MotionEvent.ACTION_UP:
+            case MotionEvent.ACTION_CANCEL:
+                v.setBackgroundResource(R.drawable.bg_ax_keyboard_button);
+                return true;
+
+            default:
+                return false;
+        }
+    }
+
+    private boolean handleUtf8KeyTouch(View v, int eventAction, String ch) {
+        switch (eventAction) {
+            case MotionEvent.ACTION_DOWN:
+                triggerKeyDownHaptic();
+                v.setBackgroundResource(R.drawable.bg_ax_keyboard_button_confirm);
+                return true;
+
+            case MotionEvent.ACTION_UP:
+                triggerKeyUpHaptic();
+                v.setBackgroundResource(R.drawable.bg_ax_keyboard_button);
+                if (Game.instance != null && Game.instance.connected && Game.instance.conn != null) {
+                    String toSend = isShiftActive() ? ch.toUpperCase(Locale.ROOT) : ch;
+                    Game.instance.conn.sendUtf8Text(toSend);
+                }
+                releaseOneShotModifiers();
+                return true;
+
+            case MotionEvent.ACTION_CANCEL:
+                v.setBackgroundResource(R.drawable.bg_ax_keyboard_button);
+                return true;
+
+            default:
+                return false;
+        }
+    }
+
+    private boolean handleModifierTouch(View v, int eventAction, int keyCode, long now) {
+        Runnable longClick = longClickRunnables.get(keyCode);
+        switch (eventAction) {
+            case MotionEvent.ACTION_DOWN:
+                boolean wasActive = modifierTracker.isActive(keyCode);
+                modifierTracker.onModifierDown(keyCode, now);
+                if (!wasActive) {
+                    sendModifierKeyEvent(KeyEvent.ACTION_DOWN, keyCode);
+                }
+                if (longClick != null) {
+                    handler.removeCallbacks(longClick);
+                    handler.postDelayed(longClick, LONG_CLICK_LOCK_MS);
+                }
+                triggerKeyDownHaptic();
+                v.setBackgroundResource(R.drawable.bg_ax_keyboard_button_confirm);
+                return true;
+
+            case MotionEvent.ACTION_UP:
+            case MotionEvent.ACTION_CANCEL:
+                if (longClick != null) {
+                    handler.removeCallbacks(longClick);
+                }
+                boolean keepHeld = modifierTracker.onModifierUp(keyCode, now);
+                if (!keepHeld) {
+                    sendModifierKeyEvent(KeyEvent.ACTION_UP, keyCode);
+                }
+                triggerKeyUpHaptic();
+                updateModifierVisual(keyCode);
+                return true;
+
+            default:
+                return false;
+        }
+    }
+
+    private void releaseOneShotModifiers() {
+        List<Integer> released = modifierTracker.onNonModifierKeyPressed();
+        for (Integer modCode : released) {
+            sendModifierKeyEvent(KeyEvent.ACTION_UP, modCode);
+            updateModifierVisual(modCode);
+        }
+    }
+
+    private void updateModifierVisual(int keyCode) {
+        View view = modifierViews.get(keyCode);
+        if (view == null) {
+            return;
+        }
+        ModifierMode mode = modifierTracker.getMode(keyCode);
+        if (mode == ModifierMode.LOCKED) {
+            view.setBackgroundResource(R.drawable.bg_ax_keyboard_button_locked);
+        } else if (mode == ModifierMode.ONE_SHOT) {
+            view.setBackgroundResource(R.drawable.bg_ax_keyboard_button_oneshot);
+        } else {
+            view.setBackgroundResource(R.drawable.bg_ax_keyboard_button);
+        }
+    }
+
+    private void sendModifierKeyEvent(int action, int keyCode) {
+        KeyEvent ev = new KeyEvent(action, keyCode);
+        ev.setSource(0);
+        sendKeyEvent(ev);
+    }
+
+    private void startKeyRepeatIfEligible(int keyCode) {
+        cancelKeyRepeat();
+        if (!REPEATABLE_KEY_CODES.contains(keyCode)) {
+            return;
+        }
+        activeRepeatRunnable = new Runnable() {
+            @Override
+            public void run() {
+                KeyEvent up = new KeyEvent(KeyEvent.ACTION_UP, keyCode);
+                up.setSource(0);
+                sendKeyEvent(up);
+
+                KeyEvent down = new KeyEvent(KeyEvent.ACTION_DOWN, keyCode);
+                down.setSource(0);
+                sendKeyEvent(down);
+
+                handler.postDelayed(this, REPEAT_INTERVAL_MS);
+            }
+        };
+        handler.postDelayed(activeRepeatRunnable, REPEAT_INITIAL_DELAY_MS);
+    }
+
+    private void cancelKeyRepeat() {
+        if (activeRepeatRunnable != null) {
+            handler.removeCallbacks(activeRepeatRunnable);
+            activeRepeatRunnable = null;
+        }
+    }
+
+    private void showKeyPopup(View v, int keyCode) {
+        String popupText;
+        KeyEvent tempEvent = new KeyEvent(KeyEvent.ACTION_DOWN, keyCode);
+        int unicodeChar = tempEvent.getUnicodeChar(0);
+
+        if (unicodeChar != 0) {
+            popupText = String.valueOf((char) unicodeChar);
+        } else {
+            popupText = KeyEvent.keyCodeToString(keyCode).replace("KEYCODE_", "");
+        }
+
+        keyPopupText.setText(popupText);
+        keyPopupText.measure(
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+        );
+
+        int popupWidth = keyPopupText.getMeasuredWidth();
+        int[] location = new int[2];
+        v.getLocationInWindow(location);
+        int x = location[0] + (v.getWidth() - popupWidth) / 2;
+        int y = Math.max(0, (int) (location[1] - v.getHeight() * 1.4));
+
+        keyPopup.update(x, y, popupWidth, ViewGroup.LayoutParams.WRAP_CONTENT);
+        if (keyPopup.isShowing()) {
+            keyPopup.update(x, y, popupWidth, ViewGroup.LayoutParams.WRAP_CONTENT);
+        } else {
+            keyPopup.showAtLocation(v, Gravity.NO_GRAVITY, x, y);
+        }
+    }
+
+    private void triggerKeyDownHaptic() {
+        if (prefConfig.enableKeyboardVibrate) {
+            keyboardView.performHapticFeedback(
+                    HapticFeedbackConstants.VIRTUAL_KEY,
+                    HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING |
+                            HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING
+            );
+        }
+    }
+
+    private void triggerKeyUpHaptic() {
+        if (prefConfig.enableKeyboardVibrate) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+                keyboardView.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY_RELEASE);
+            } else {
+                keyboardView.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+            }
+        }
+    }
+
     private void initKeyPopup() {
-        // Create the popup window
         keyPopupText = new TextView(context);
         keyPopupText.setBackgroundResource(R.drawable.key_popup_background);
         keyPopupText.setTextColor(Color.WHITE);
@@ -281,12 +646,22 @@ public class KeyBoardLayoutController {
     }
 
     public void hide(boolean temporary) {
+        cancelKeyRepeat();
         if (prefConfig.enableKeyboardVibrate) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 keyboardView.performHapticFeedback(HapticFeedbackConstants.REJECT);
             } else {
                 keyboardView.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
             }
+        }
+        for (Integer modCode : new ArrayList<>(modifierViews.keySet())) {
+            if (modifierTracker.isActive(modCode)) {
+                sendModifierKeyEvent(KeyEvent.ACTION_UP, modCode);
+            }
+        }
+        modifierTracker.resetAll();
+        for (Integer modCode : modifierViews.keySet()) {
+            updateModifierVisual(modCode);
         }
         keyboardView.setVisibility(View.GONE);
         if (!temporary) {
@@ -321,12 +696,11 @@ public class KeyBoardLayoutController {
     public void refreshLayout() {
         frame_layout.removeView(keyboardView);
 
-        int height = 0;
-        int width = 0;
-        int widthPreference = 0;
+        int height;
+        int width;
         if (prefConfig.onscreenKeyboardAutoFitDisabled) {
-            height = dip2px(context,prefConfig.onscreenKeyboardHeight);
-            widthPreference = prefConfig.onscreenKeyboardWidth;
+            height = dip2px(context, prefConfig.onscreenKeyboardHeight);
+            int widthPreference = prefConfig.onscreenKeyboardWidth;
             width = widthPreference == 1000 ? ViewGroup.LayoutParams.MATCH_PARENT : dip2px(context, widthPreference);
         } else {
             DisplayMetrics screen = context.getResources().getDisplayMetrics();
@@ -336,22 +710,18 @@ public class KeyBoardLayoutController {
         FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(width, height);
         params.gravity = Gravity.BOTTOM;
         switch (prefConfig.onscreenKeyboardAlignMode) {
-            case "left": {
+            case "left":
                 params.gravity |= Gravity.START;
                 break;
-            }
-            case "right": {
+            case "right":
                 params.gravity |= Gravity.END;
                 break;
-            }
             case "center":
-            default: {
+            default:
                 params.gravity |= Gravity.CENTER_HORIZONTAL;
-            }
+                break;
         }
 
-        // params.leftMargin = 20 + buttonSize;
-        // params.topMargin = 15;
         keyboardView.setAlpha(prefConfig.oscKeyboardOpacity / 100f);
         frame_layout.addView(keyboardView, params);
     }
@@ -365,7 +735,6 @@ public class KeyBoardLayoutController {
         if (Game.instance == null || !Game.instance.connected) {
             return;
         }
-        // 1-Mouse 0-Buttons 2-Stick 3-DPad
         if (keyEvent.getSource() == 1) {
             Game.instance.mouseButtonEvent(keyEvent.getKeyCode(), KeyEvent.ACTION_DOWN == keyEvent.getAction());
         } else {

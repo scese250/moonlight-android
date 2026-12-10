@@ -1,0 +1,82 @@
+name: Android Debug APK
+
+on:
+  push:
+    branches:
+      - moonlight-noir
+      - master
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Cache Android NDK 27
+        uses: actions/cache@v4
+        with:
+          path: /usr/local/lib/android/sdk/ndk/27.0.12077973
+          key: android-ndk-27.0.12077973-${{ runner.os }}
+
+      - name: Ensure NDK 27 is installed
+        run: |
+          if [ ! -d "${ANDROID_HOME}/ndk/27.0.12077973" ]; then
+            yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" "ndk;27.0.12077973"
+          fi
+
+      - name: Setup Gradle with caching
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
+
+      - name: Cache native NDK build objects
+        uses: actions/cache@v4
+        with:
+          path: |
+            app/.externalNativeBuild
+            app/build/intermediates/ndkBuild
+          key: ndk-build-arm64-${{ runner.os }}-${{ hashFiles('app/src/main/jni/**') }}
+          restore-keys: |
+            ndk-build-arm64-${{ runner.os }}-
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+
+      - name: Run keyboard and input unit tests
+        run: ./gradlew testNonRoot_gameDebugUnitTest --tests "com.limelight.ui.*" --tests "com.limelight.binding.input.virtual_controller.keyboard.*" --no-daemon --stacktrace
+
+      - name: Build arm64 Debug APK
+        run: ./gradlew assembleNonRoot_gameDebug -PciVersionCode=$((57 + ${{ github.run_number }})) --no-daemon --stacktrace
+
+      - name: Publish raw APK to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          APK_FILE=$(ls app/build/outputs/apk/nonRoot_game/debug/*arm64-v8a*.apk | head -n 1)
+          if [ -z "$APK_FILE" ]; then
+            echo "No arm64-v8a APK found"
+            exit 1
+          fi
+          TAG="latest-debug"
+          TITLE="Artemis Input Debug (arm64-v8a)"
+          NOTES="Build #${{ github.run_number }} (${GITHUB_SHA::7}) - arm64-v8a signed with persistent debug key."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --title "$TITLE" --notes "$NOTES" --prerelease
+            gh release upload "$TAG" "$APK_FILE" --clobber
+          else
+            gh release create "$TAG" "$APK_FILE" --title "$TITLE" --notes "$NOTES" --prerelease
+          fi
+          echo "Direct APK: https://github.com/${{ github.repository }}/releases/download/${TAG}/$(basename "$APK_FILE")"

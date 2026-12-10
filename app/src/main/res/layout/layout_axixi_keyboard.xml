@@ -7,6 +7,112 @@
     android:orientation="vertical">
 
     <LinearLayout
+        android:id="@+id/axKeyboardHeader"
+        android:layout_width="match_parent"
+        android:layout_height="30dp"
+        android:layout_marginBottom="2dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:tag="ctrl_row">
+
+        <TextView
+            android:id="@+id/axKeyboardBtnFn"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:layout_marginEnd="4dp"
+            android:background="@drawable/bg_ax_keyboard_button"
+            android:gravity="center"
+            android:paddingLeft="10dp"
+            android:paddingRight="10dp"
+            android:tag="ctrl_fn"
+            android:text="F1-F12"
+            android:textColor="#E2E8F0"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/axKeyboardBtnEs"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:layout_marginEnd="4dp"
+            android:background="@drawable/bg_ax_keyboard_button"
+            android:gravity="center"
+            android:paddingLeft="10dp"
+            android:paddingRight="10dp"
+            android:tag="ctrl_es"
+            android:text="ES"
+            android:textColor="#E2E8F0"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/axKeyboardDragHandle"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginEnd="4dp"
+            android:layout_weight="1"
+            android:background="@drawable/bg_ax_keyboard_button"
+            android:gravity="center"
+            android:tag="ctrl_drag"
+            android:text="@string/virtual_keyboard_drag"
+            android:textColor="#CBD5E1"
+            android:textSize="11sp" />
+
+        <TextView
+            android:id="@+id/axKeyboardBtnIme"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:layout_marginEnd="4dp"
+            android:background="@drawable/bg_ax_keyboard_button"
+            android:gravity="center"
+            android:paddingLeft="10dp"
+            android:paddingRight="10dp"
+            android:tag="ctrl_ime"
+            android:text="IME"
+            android:textColor="#E2E8F0"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/axKeyboardBtnClose"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:background="@drawable/bg_ax_keyboard_button"
+            android:gravity="center"
+            android:paddingLeft="10dp"
+            android:paddingRight="10dp"
+            android:tag="hide"
+            android:text="@string/soft_kb_close"
+            android:textColor="#FCA5A5"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/axKeyboardEsRow"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_weight="95"
+        android:orientation="horizontal"
+        android:visibility="gone">
+
+        <TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="100" android:background="@drawable/bg_ax_keyboard_button" android:gravity="center" android:tag="utf8:ñ" android:text="ñ" android:textSize="13sp" />
+        <TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="100" android:background="@drawable/bg_ax_keyboard_button" android:gravity="center" android:tag="utf8:á" android:text="á" android:textSize="13sp" />
+        <TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="100" android:background="@drawable/bg_ax_keyboard_button" android:gravity="center" android:tag="utf8:é" android:text="é" android:textSize="13sp" />
+        <TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="100" android:background="@drawable/bg_ax_keyboard_button" android:gravity="center" android:tag="utf8:í" android:text="í" android:textSize="13sp" />
+        <TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="100" android:background="@drawable/bg_ax_keyboard_button" android:gravity="center" android:tag="utf8:ó" android:text="ó" android:textSize="13sp" />
+        <TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="100" android:background="@drawable/bg_ax_keyboard_button" android:gravity="center" android:tag="utf8:ú" android:text="ú" android:textSize="13sp" />
+        <TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="100" android:background="@drawable/bg_ax_keyboard_button" android:gravity="center" android:tag="utf8:ü" android:text="ü" android:textSize="13sp" />
+        <TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="100" android:background="@drawable/bg_ax_keyboard_button" android:gravity="center" android:tag="utf8:¿" android:text="¿" android:textSize="13sp" />
+        <TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="100" android:background="@drawable/bg_ax_keyboard_button" android:gravity="center" android:tag="utf8:¡" android:text="¡" android:textSize="13sp" />
+        <TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="100" android:background="@drawable/bg_ax_keyboard_button" android:gravity="center" android:tag="utf8:@" android:text="@" android:textSize="13sp" />
+        <TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="100" android:background="@drawable/bg_ax_keyboard_button" android:gravity="center" android:tag="utf8:€" android:text="€" android:textSize="13sp" />
+        <TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="100" android:background="@drawable/bg_ax_keyboard_button" android:gravity="center" android:tag="utf8:#" android:text="#" android:textSize="13sp" />
+        <TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="100" android:background="@drawable/bg_ax_keyboard_button" android:gravity="center" android:tag="utf8:~" android:text="~" android:textSize="13sp" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/axKeyboardFnRow"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:layout_weight="100"

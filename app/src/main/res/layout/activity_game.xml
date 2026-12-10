@@ -116,4 +116,6 @@
         android:visibility="gone"
         android:elevation="9999dp" />
 
+    <include layout="@layout/layout_soft_keyboard_overlay" />
+
 </merge>
