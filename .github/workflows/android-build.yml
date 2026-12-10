@@ -10,6 +10,8 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
 
     steps:
       - name: Checkout repository
@@ -46,9 +48,9 @@ jobs:
           path: |
             app/.externalNativeBuild
             app/build/intermediates/ndkBuild
-          key: ndk-build-${{ runner.os }}-${{ hashFiles('app/src/main/jni/**') }}
+          key: ndk-build-arm64-${{ runner.os }}-${{ hashFiles('app/src/main/jni/**') }}
           restore-keys: |
-            ndk-build-${{ runner.os }}-
+            ndk-build-arm64-${{ runner.os }}-
 
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
@@ -56,12 +58,25 @@ jobs:
       - name: Run keyboard and input unit tests
         run: ./gradlew testNonRoot_gameDebugUnitTest --tests "com.limelight.ui.*" --tests "com.limelight.binding.input.virtual_controller.keyboard.*" --no-daemon --stacktrace
 
-      - name: Build Debug APKs
+      - name: Build arm64 Debug APK
         run: ./gradlew assembleNonRoot_gameDebug -PciVersionCode=$((57 + ${{ github.run_number }})) --no-daemon --stacktrace
 
-      - name: Upload Debug APKs
-        uses: actions/upload-artifact@v4
-        with:
-          name: artemis-input-debug-apks
-          path: app/build/outputs/apk/nonRoot_game/debug/*.apk
-          if-no-files-found: error
+      - name: Publish raw APK to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          APK_FILE=$(ls app/build/outputs/apk/nonRoot_game/debug/*arm64-v8a*.apk | head -n 1)
+          if [ -z "$APK_FILE" ]; then
+            echo "No arm64-v8a APK found"
+            exit 1
+          fi
+          TAG="latest-debug"
+          TITLE="Artemis Input Debug (arm64-v8a)"
+          NOTES="Build #${{ github.run_number }} (${GITHUB_SHA::7}) - arm64-v8a signed with persistent debug key."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --title "$TITLE" --notes "$NOTES" --prerelease
+            gh release upload "$TAG" "$APK_FILE" --clobber
+          else
+            gh release create "$TAG" "$APK_FILE" --title "$TITLE" --notes "$NOTES" --prerelease
+          fi
+          echo "Direct APK: https://github.com/${{ github.repository }}/releases/download/${TAG}/$(basename "$APK_FILE")"
