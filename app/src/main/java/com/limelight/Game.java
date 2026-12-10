@@ -42,6 +42,7 @@ import com.limelight.preferences.PreferenceConfiguration;
 import com.limelight.profiles.ProfilesManager;
 import com.limelight.ui.ExternalControllerView;
 import com.limelight.ui.GameGestures;
+import com.limelight.ui.SoftKeyboardOverlay;
 import com.limelight.ui.StreamContainer;
 import com.limelight.utils.Dialog;
 import com.limelight.utils.ExternalDisplayControlActivity;
@@ -109,6 +110,9 @@ import android.widget.ImageButton;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.NotificationManagerCompat;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 import androidx.preference.PreferenceManager;
 
 import android.os.Looper;
@@ -175,6 +179,9 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     private KeyBoardController keyBoardController;
 
     private KeyBoardLayoutController keyBoardLayoutController;
+    private SoftKeyboardOverlay softKeyboardOverlay;
+    private boolean softImeVisible = false;
+    private int pendingDeadChar = 0;
 
     private PreferenceConfiguration prefConfig;
     private SharedPreferences tombstonePrefs;
@@ -464,6 +471,8 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         streamContainer.setCommitTextEnabled(prefConfig.enableCommitText);
 
         rootView = streamContainer.getParent();
+
+        initSoftKeyboardOverlay();
 
         //串流画面 顶部居中显示
         if(prefConfig.alignDisplayTopCenter){
@@ -1124,6 +1133,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             ExternalDisplayControlActivity.toggleFullKeyboard();
             return;
         }
+        hideSoftKeyboard();
         if (keyBoardLayoutController == null) {
             initkeyBoardLayoutController();
             return;
@@ -2100,12 +2110,23 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                 if (prefConfig.backAsMeta && event.getKeyCode() == KeyEvent.KEYCODE_BACK) {
                     translated = 0x5b; // Meta key
                 } else {
-                    // Make sure it has a valid Unicode representation and it's not a dead character
-                    // (which we don't support). If those are true, we can send it as UTF-8 text.
+                    // Make sure it has a valid Unicode representation or is a dead accent key.
                     //
                     // NB: We need to be sure this happens before the getRepeatCount() check because
                     // UTF-8 events don't auto-repeat on the host side.
                     int unicodeChar = event.getUnicodeChar();
+                    if ((unicodeChar & KeyCharacterMap.COMBINING_ACCENT) != 0) {
+                        pendingDeadChar = unicodeChar & KeyCharacterMap.COMBINING_ACCENT_MASK;
+                        return true;
+                    }
+                    if (pendingDeadChar != 0 && unicodeChar != 0) {
+                        int combined = KeyEvent.getDeadChar(pendingDeadChar, unicodeChar);
+                        pendingDeadChar = 0;
+                        if (combined != 0) {
+                            conn.sendUtf8Text(new String(Character.toChars(combined)));
+                            return true;
+                        }
+                    }
                     if ((unicodeChar & KeyCharacterMap.COMBINING_ACCENT) == 0 && (unicodeChar & KeyCharacterMap.COMBINING_ACCENT_MASK) != 0) {
                         conn.sendUtf8Text(""+(char)unicodeChar);
                         return true;
@@ -2413,14 +2434,141 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         }
     }
 
+    private void initSoftKeyboardOverlay() {
+        View softKbRoot = findViewById(R.id.softKeyboardOverlayRoot);
+        if (softKbRoot != null) {
+            softKeyboardOverlay = new SoftKeyboardOverlay(softKbRoot, new SoftKeyboardOverlay.Callbacks() {
+                @Override
+                public void onSwitchToNativeKeyboard() {
+                    hideSoftKeyboard();
+                    toggleFullKeyboard();
+                }
+
+                @Override
+                public void onRequestCloseIme() {
+                    hideSoftKeyboard();
+                }
+
+                @Override
+                public void onSendKey(short vkCode, byte modifiers) {
+                    if (conn != null) {
+                        conn.sendKeyboardInput(vkCode, KeyboardPacket.KEY_DOWN, modifiers, (byte) 0);
+                        conn.sendKeyboardInput(vkCode, KeyboardPacket.KEY_UP, modifiers, (byte) 0);
+                    }
+                }
+
+                @Override
+                public void onSendUtf8Text(String text) {
+                    if (conn != null) {
+                        conn.sendUtf8Text(text);
+                    }
+                }
+
+                @Override
+                public void onPasteRequested() {
+                    SoftKeyboardOverlay.pasteClipboardText(Game.this, conn);
+                }
+            }, prefConfig.softKeyboardLiveMode);
+        }
+
+        if (rootView instanceof View) {
+            View root = (View) rootView;
+            ViewCompat.setOnApplyWindowInsetsListener(root, (v, insets) -> {
+                int imeBottom = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom;
+                boolean imeVisible = insets.isVisible(WindowInsetsCompat.Type.ime()) && imeBottom > 0;
+                softImeVisible = imeVisible;
+
+                if (imeVisible) {
+                    if (prefConfig.enableSoftKeyboardBar && softKeyboardOverlay != null) {
+                        if (!softKeyboardOverlay.isVisible()) {
+                            softKeyboardOverlay.show();
+                        }
+                        softKeyboardOverlay.setBottomOffsetPx(imeBottom);
+                    }
+                    applyStreamPanForIme(root, imeBottom);
+                } else {
+                    streamContainer.setTranslationY(0f);
+                    if (softKeyboardOverlay != null && softKeyboardOverlay.isVisible()) {
+                        softKeyboardOverlay.hide();
+                    }
+                }
+                return insets;
+            });
+        }
+    }
+
+    private void applyStreamPanForIme(View root, int imeBottom) {
+        if (!prefConfig.panScreenOnKeyboard || streamContainer == null) {
+            if (streamContainer != null) {
+                streamContainer.setTranslationY(0f);
+            }
+            return;
+        }
+        int barHeight = (softKeyboardOverlay != null && softKeyboardOverlay.isVisible())
+                ? softKeyboardOverlay.getBarHeight()
+                : 0;
+        int rootHeight = root.getHeight();
+        if (rootHeight <= 0) {
+            return;
+        }
+        int availableBottom = rootHeight - imeBottom - barHeight;
+        int streamBottom = streamContainer.getBottom();
+        if (streamBottom > availableBottom) {
+            float maxShift = streamContainer.getHeight() * 0.45f;
+            float shift = Math.min(streamBottom - availableBottom, maxShift);
+            streamContainer.setTranslationY(-Math.max(0f, shift));
+        } else {
+            streamContainer.setTranslationY(0f);
+        }
+    }
+
+    private void showSoftKeyboard() {
+        if (keyBoardLayoutController != null && keyBoardLayoutController.isKeyboardVisible()) {
+            keyBoardLayoutController.hide();
+        }
+        InputMethodManager inputManager = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+        View targetView = (prefConfig.enableSoftKeyboardBar && softKeyboardOverlay != null)
+                ? softKeyboardOverlay.getInputView()
+                : streamContainer;
+        if (prefConfig.enableSoftKeyboardBar && softKeyboardOverlay != null) {
+            softKeyboardOverlay.show();
+        }
+        targetView.requestFocus();
+        if (inputManager != null) {
+            inputManager.showSoftInput(targetView, InputMethodManager.SHOW_IMPLICIT);
+        }
+        WindowInsetsControllerCompat controller = new WindowInsetsControllerCompat(getWindow(), targetView);
+        controller.show(WindowInsetsCompat.Type.ime());
+    }
+
+    private void hideSoftKeyboard() {
+        InputMethodManager inputManager = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+        if (inputManager != null) {
+            inputManager.hideSoftInputFromWindow(getWindow().getDecorView().getWindowToken(), 0);
+        }
+        WindowInsetsControllerCompat controller = new WindowInsetsControllerCompat(getWindow(), getWindow().getDecorView());
+        controller.hide(WindowInsetsCompat.Type.ime());
+        if (softKeyboardOverlay != null && softKeyboardOverlay.isVisible()) {
+            softKeyboardOverlay.hide();
+        }
+        if (streamContainer != null) {
+            streamContainer.setTranslationY(0f);
+            streamContainer.requestFocus();
+        }
+        softImeVisible = false;
+    }
+
     @Override
     public void toggleKeyboard() {
         if (isOnExternalDisplay()) {
             ExternalDisplayControlActivity.toggleKeyboard();
         } else {
             LimeLog.info("Toggling keyboard overlay");
-            InputMethodManager inputManager = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
-            inputManager.toggleSoftInput(0, 0);
+            if (softImeVisible || (softKeyboardOverlay != null && softKeyboardOverlay.isVisible())) {
+                hideSoftKeyboard();
+            } else {
+                showSoftKeyboard();
+            }
         }
     }
 

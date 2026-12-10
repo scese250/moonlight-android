@@ -4,11 +4,17 @@ import android.annotation.TargetApi;
 import android.content.ClipData;
 import android.content.Context;
 import android.text.ClipboardManager;
+import android.text.Editable;
+import android.text.InputType;
+import android.text.SpannableStringBuilder;
 import android.util.AttributeSet;
 import android.view.KeyEvent;
 import android.view.SurfaceView;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.inputmethod.BaseInputConnection;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputConnection;
 
 import com.limelight.utils.ExternalDisplayControlActivity;
 
@@ -20,6 +26,7 @@ public class StreamView extends SurfaceView {
     // When enabled, we expose an InputConnection so that soft keyboards can send
     // commitText() events (e.g. swipe typing). Default disabled.
     private boolean commitTextEnabled = false;
+    private final SpannableStringBuilder inputEditable = new SpannableStringBuilder();
 
     public void setDesiredAspectRatio(double aspectRatio) {
         this.desiredAspectRatio = aspectRatio;
@@ -128,30 +135,79 @@ public class StreamView extends SurfaceView {
     }
 
     @Override
-    public android.view.inputmethod.InputConnection onCreateInputConnection(android.view.inputmethod.EditorInfo outAttrs) {
+    public InputConnection onCreateInputConnection(EditorInfo outAttrs) {
         if (!commitTextEnabled) {
             return super.onCreateInputConnection(outAttrs);
         }
 
-        // Basic text editor flags – we don't need extract UI or enter action
-        outAttrs.inputType = android.text.InputType.TYPE_CLASS_TEXT;
-        outAttrs.imeOptions = android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI;
+        outAttrs.inputType = InputType.TYPE_CLASS_TEXT
+                | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+                | InputType.TYPE_TEXT_FLAG_AUTO_CORRECT;
+        outAttrs.imeOptions = EditorInfo.IME_ACTION_SEND
+                | EditorInfo.IME_FLAG_NO_EXTRACT_UI
+                | EditorInfo.IME_FLAG_NO_FULLSCREEN;
 
-        return new android.view.inputmethod.BaseInputConnection(this, false) {
+        return new BaseInputConnection(this, true) {
+            @Override
+            public Editable getEditable() {
+                return inputEditable;
+            }
+
             @Override
             public boolean commitText(CharSequence text, int newCursorPosition) {
+                super.commitText(text, newCursorPosition);
+                int excess = inputEditable.length() - 512;
+                if (excess > 0) {
+                    inputEditable.delete(0, excess);
+                }
                 if (inputCallbacks != null && inputCallbacks.handleCommitText(text)) {
                     return true;
                 }
-                return super.commitText(text, newCursorPosition);
+                return true;
+            }
+
+            @Override
+            public boolean finishComposingText() {
+                int start = BaseInputConnection.getComposingSpanStart(inputEditable);
+                int end = BaseInputConnection.getComposingSpanEnd(inputEditable);
+                CharSequence pending = (start >= 0 && end > start)
+                        ? inputEditable.subSequence(start, end)
+                        : null;
+                boolean res = super.finishComposingText();
+                if (pending != null && pending.length() > 0 && inputCallbacks != null) {
+                    inputCallbacks.handleCommitText(pending);
+                }
+                return res;
             }
 
             @Override
             public boolean deleteSurroundingText(int beforeLength, int afterLength) {
+                super.deleteSurroundingText(beforeLength, afterLength);
                 if (inputCallbacks != null && inputCallbacks.handleDeleteSurroundingText(beforeLength, afterLength)) {
                     return true;
                 }
-                return super.deleteSurroundingText(beforeLength, afterLength);
+                return true;
+            }
+
+            @Override
+            public boolean deleteSurroundingTextInCodePoints(int beforeLength, int afterLength) {
+                super.deleteSurroundingTextInCodePoints(beforeLength, afterLength);
+                if (inputCallbacks != null && inputCallbacks.handleDeleteSurroundingText(beforeLength, afterLength)) {
+                    return true;
+                }
+                return true;
+            }
+
+            @Override
+            public boolean performEditorAction(int actionCode) {
+                if ((actionCode == EditorInfo.IME_ACTION_SEND
+                        || actionCode == EditorInfo.IME_ACTION_DONE
+                        || actionCode == EditorInfo.IME_ACTION_GO) && inputCallbacks != null) {
+                    inputCallbacks.handleKeyDown(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER));
+                    inputCallbacks.handleKeyUp(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER));
+                    return true;
+                }
+                return super.performEditorAction(actionCode);
             }
         };
     }

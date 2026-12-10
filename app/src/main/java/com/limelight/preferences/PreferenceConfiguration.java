@@ -138,6 +138,10 @@ public class PreferenceConfiguration {
     private static final String CHECKBOX_TRACKPAD_SWAP_AXIS = "checkbox_trackpad_swap_axis";
 
     private static final String CHECKBOX_ENABLE_COMMIT_TEXT = "checkbox_enable_commit_text";
+    private static final String CHECKBOX_ENABLE_SOFT_KEYBOARD_BAR = "checkbox_enable_soft_keyboard_bar";
+    private static final String CHECKBOX_SOFT_KEYBOARD_LIVE_MODE = "checkbox_soft_keyboard_live_mode";
+    private static final String CHECKBOX_PAN_SCREEN_ON_KEYBOARD = "checkbox_pan_screen_on_keyboard";
+    private static final String CHECKBOX_COMPACT_NATIVE_KEYBOARD = "checkbox_compact_native_keyboard";
 
     static final String DEFAULT_RESOLUTION = "1280x720";
     static final String DEFAULT_FPS = "60";
@@ -207,7 +211,11 @@ public class PreferenceConfiguration {
     private static final boolean DEFAULT_TRACKPAD_DRAG_DROP_VIBRATION = false;
     private static final int DEFAULT_TRACKPAD_DRAG_DROP_THRESHOLD = 250;
     private static final boolean DEFAULT_TRACKPAD_SWAP_AXIS = false;
-    private static final boolean DEFAULT_ENABLE_COMMIT_TEXT = false;
+    private static final boolean DEFAULT_ENABLE_COMMIT_TEXT = true;
+    private static final boolean DEFAULT_ENABLE_SOFT_KEYBOARD_BAR = true;
+    private static final boolean DEFAULT_SOFT_KEYBOARD_LIVE_MODE = true;
+    private static final boolean DEFAULT_PAN_SCREEN_ON_KEYBOARD = true;
+    private static final boolean DEFAULT_COMPACT_NATIVE_KEYBOARD = false;
     private static final String DEFAULT_ONSCREEN_KEYBOARD_ALIGN_MODE = "center";
     private static final boolean DEFAULT_SHOW_OVERLAY_TOGGLE_BUTTON = false;
 
@@ -338,6 +346,10 @@ public class PreferenceConfiguration {
 
     // Enable forwarding of commitText from soft keyboard
     public boolean enableCommitText;
+    public boolean enableSoftKeyboardBar;
+    public boolean softKeyboardLiveMode;
+    public boolean panScreenOnKeyboard;
+    public boolean compactNativeKeyboard;
 
     public boolean enableKeyboardVibrate;
 
@@ -992,6 +1004,10 @@ private static int getFramePacingValue(Context context) {
         config.enableDeviceRumble=prefs.getBoolean("checkbox_enable_device_rumble", false);
 
         config.enableCommitText = prefs.getBoolean(CHECKBOX_ENABLE_COMMIT_TEXT, DEFAULT_ENABLE_COMMIT_TEXT);
+        config.enableSoftKeyboardBar = prefs.getBoolean(CHECKBOX_ENABLE_SOFT_KEYBOARD_BAR, DEFAULT_ENABLE_SOFT_KEYBOARD_BAR);
+        config.softKeyboardLiveMode = prefs.getBoolean(CHECKBOX_SOFT_KEYBOARD_LIVE_MODE, DEFAULT_SOFT_KEYBOARD_LIVE_MODE);
+        config.panScreenOnKeyboard = prefs.getBoolean(CHECKBOX_PAN_SCREEN_ON_KEYBOARD, DEFAULT_PAN_SCREEN_ON_KEYBOARD);
+        config.compactNativeKeyboard = prefs.getBoolean(CHECKBOX_COMPACT_NATIVE_KEYBOARD, DEFAULT_COMPACT_NATIVE_KEYBOARD);
 
         config.enableKeyboardSquare=prefs.getBoolean("checkbox_enable_keyboard_square",false);
 

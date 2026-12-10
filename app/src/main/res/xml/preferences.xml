@@ -481,10 +481,29 @@
             android:title="@string/title_checkbox_ignore_synth_events"
             app:iconSpaceReserved="false" />
         <CheckBoxPreference
-            android:defaultValue="false"
+            android:defaultValue="true"
             android:key="checkbox_enable_commit_text"
             android:summary="@string/summary_enable_commit_text"
             android:title="@string/title_enable_commit_text"
+            app:iconSpaceReserved="false" />
+        <CheckBoxPreference
+            android:defaultValue="true"
+            android:key="checkbox_enable_soft_keyboard_bar"
+            android:summary="@string/summary_enable_soft_keyboard_bar"
+            android:title="@string/title_enable_soft_keyboard_bar"
+            app:iconSpaceReserved="false" />
+        <CheckBoxPreference
+            android:defaultValue="true"
+            android:dependency="checkbox_enable_soft_keyboard_bar"
+            android:key="checkbox_soft_keyboard_live_mode"
+            android:summary="@string/summary_soft_keyboard_live_mode"
+            android:title="@string/title_soft_keyboard_live_mode"
+            app:iconSpaceReserved="false" />
+        <CheckBoxPreference
+            android:defaultValue="true"
+            android:key="checkbox_pan_screen_on_keyboard"
+            android:summary="@string/summary_pan_screen_on_keyboard"
+            android:title="@string/title_pan_screen_on_keyboard"
             app:iconSpaceReserved="false" />
     </PreferenceCategory>
 
@@ -611,6 +630,12 @@
             android:title="@string/title_checkbox_enable_sticky_modifier_key_virtual_keyboard"
             android:summary="@string/summary_checkbox_enable_sticky_modifier_key_virtual_keyboard"
             android:defaultValue="true"
+            app:iconSpaceReserved="false" />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="checkbox_compact_native_keyboard"
+            android:summary="@string/summary_compact_native_keyboard"
+            android:title="@string/title_compact_native_keyboard"
             app:iconSpaceReserved="false" />
         <CheckBoxPreference
             android:defaultValue="false"
