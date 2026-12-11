@@ -249,23 +249,6 @@
                 android:textStyle="bold" />
 
             <TextView
-                android:id="@+id/softKeyPanToggle"
-                android:layout_width="wrap_content"
-                android:layout_height="32dp"
-                android:layout_marginEnd="6dp"
-                android:background="@drawable/bg_soft_kb_pill"
-                android:clickable="true"
-                android:focusable="false"
-                android:focusableInTouchMode="false"
-                android:gravity="center"
-                android:paddingLeft="11dp"
-                android:paddingRight="11dp"
-                android:text="@string/soft_kb_pan"
-                android:textColor="#E2E8F0"
-                android:textSize="12sp"
-                android:textStyle="bold" />
-
-            <TextView
                 android:id="@+id/softKeySwitchNative"
                 android:layout_width="wrap_content"
                 android:layout_height="32dp"
@@ -323,7 +306,6 @@
             android:paddingBottom="6dp"
             android:textColor="#F8FAFC"
             android:textColorHint="#94A3B8"
-            android:textCursorDrawable="@null"
             android:textSize="14sp" />
 
         <TextView

@@ -494,7 +494,7 @@
             android:title="@string/title_soft_keyboard_live_mode"
             app:iconSpaceReserved="false" />
         <CheckBoxPreference
-            android:defaultValue="false"
+            android:defaultValue="true"
             android:key="checkbox_pan_screen_on_keyboard"
             android:summary="@string/summary_pan_screen_on_keyboard"
             android:title="@string/title_pan_screen_on_keyboard"

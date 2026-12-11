@@ -181,7 +181,6 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     private KeyBoardLayoutController keyBoardLayoutController;
     private SoftKeyboardOverlay softKeyboardOverlay;
     private boolean softImeVisible = false;
-    private int lastImeBottom = 0;
     private int pendingDeadChar = 0;
 
     private PreferenceConfiguration prefConfig;
@@ -2454,17 +2453,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                 public void onPasteRequested() {
                     SoftKeyboardOverlay.pasteClipboardText(Game.this, conn);
                 }
-
-                @Override
-                public void onTogglePan(boolean enabled) {
-                    prefConfig.panScreenOnKeyboard = enabled;
-                    if (rootView instanceof View && softImeVisible) {
-                        applyStreamPanForIme((View) rootView, lastImeBottom);
-                    } else if (!enabled && streamContainer != null) {
-                        streamContainer.setTranslationY(0f);
-                    }
-                }
-            }, prefConfig.softKeyboardLiveMode, prefConfig.panScreenOnKeyboard);
+            }, prefConfig.softKeyboardLiveMode);
         }
 
         if (rootView instanceof View) {
@@ -2473,7 +2462,6 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                 int imeBottom = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom;
                 boolean imeVisible = insets.isVisible(WindowInsetsCompat.Type.ime()) && imeBottom > 0;
                 softImeVisible = imeVisible;
-                lastImeBottom = imeVisible ? imeBottom : 0;
 
                 if (imeVisible) {
                     if (prefConfig.enableSoftKeyboardBar && softKeyboardOverlay != null) {
@@ -2511,7 +2499,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         int availableBottom = rootHeight - imeBottom - barHeight;
         int streamBottom = streamContainer.getBottom();
         if (streamBottom > availableBottom) {
-            float maxShift = streamContainer.getHeight() * 0.35f;
+            float maxShift = streamContainer.getHeight() * 0.45f;
             float shift = Math.min(streamBottom - availableBottom, maxShift);
             streamContainer.setTranslationY(-Math.max(0f, shift));
         } else {

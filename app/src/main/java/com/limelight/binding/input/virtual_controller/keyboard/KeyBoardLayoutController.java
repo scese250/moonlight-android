@@ -181,6 +181,7 @@ public class KeyBoardLayoutController {
     private float dragStartTranslationX;
     private float dragStartTranslationY;
     private long lastDragTapTime = 0;
+    private Insets safeInsets = Insets.NONE;
 
     static {
         MODIFIER_KEY_CODES.add(KeyEvent.KEYCODE_ALT_LEFT);
@@ -442,15 +443,15 @@ public class KeyBoardLayoutController {
                     if (kbW >= parentW - 4) {
                         newTx = 0f;
                     } else {
-                        float minTx = -keyboardView.getLeft();
-                        float maxTx = Math.max(minTx, parentW - keyboardView.getLeft() - kbW);
+                        float minTx = safeInsets.left - keyboardView.getLeft();
+                        float maxTx = Math.max(minTx, (parentW - safeInsets.right) - keyboardView.getLeft() - kbW);
                         newTx = Math.max(minTx, Math.min(newTx, maxTx));
                     }
 
                     int parentH = frame_layout.getHeight();
                     int kbH = keyboardView.getHeight();
-                    float minTy = -keyboardView.getTop();
-                    float maxTy = Math.max(minTy, parentH - keyboardView.getTop() - kbH);
+                    float minTy = safeInsets.top - keyboardView.getTop();
+                    float maxTy = Math.max(minTy, (parentH - safeInsets.bottom) - keyboardView.getTop() - kbH);
                     newTy = Math.max(minTy, Math.min(newTy, maxTy));
                 }
                 keyboardView.setTranslationX(newTx);
@@ -741,6 +742,7 @@ public class KeyBoardLayoutController {
         final int basePad = dip2px(context, 3);
         ViewCompat.setOnApplyWindowInsetsListener(keyboardView, (v, insets) -> {
             Insets safe = insets.getInsets(WindowInsetsCompat.Type.displayCutout() | WindowInsetsCompat.Type.systemBars());
+            safeInsets = safe;
             v.setPadding(basePad + safe.left, basePad, basePad + safe.right, basePad);
             return insets;
         });
