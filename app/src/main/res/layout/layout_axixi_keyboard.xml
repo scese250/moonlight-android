@@ -58,6 +58,34 @@
             android:textColor="#CBD5E1"
             android:textSize="11sp" />
 
+        <ImageView
+            android:id="@+id/axKeyboardBtnTranscribe"
+            android:layout_width="34dp"
+            android:layout_height="match_parent"
+            android:layout_marginEnd="4dp"
+            android:background="@drawable/bg_ax_keyboard_button"
+            android:contentDescription="@string/title_gemini_api_key"
+            android:padding="5dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_transcribe_live"
+            android:tag="ctrl_transcribe"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/axKeyboardBtnCollapse"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:layout_marginEnd="4dp"
+            android:background="@drawable/bg_ax_keyboard_button"
+            android:gravity="center"
+            android:paddingLeft="8dp"
+            android:paddingRight="8dp"
+            android:tag="ctrl_collapse"
+            android:text="@string/transcribe_live_hide_kb"
+            android:textColor="#E2E8F0"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+
         <TextView
             android:id="@+id/axKeyboardBtnIme"
             android:layout_width="wrap_content"
@@ -65,8 +93,8 @@
             android:layout_marginEnd="4dp"
             android:background="@drawable/bg_ax_keyboard_button"
             android:gravity="center"
-            android:paddingLeft="10dp"
-            android:paddingRight="10dp"
+            android:paddingLeft="8dp"
+            android:paddingRight="8dp"
             android:tag="ctrl_ime"
             android:text="IME"
             android:textColor="#E2E8F0"
@@ -79,14 +107,74 @@
             android:layout_height="match_parent"
             android:background="@drawable/bg_ax_keyboard_button"
             android:gravity="center"
-            android:paddingLeft="10dp"
-            android:paddingRight="10dp"
+            android:paddingLeft="8dp"
+            android:paddingRight="8dp"
             android:tag="hide"
             android:text="@string/soft_kb_close"
             android:textColor="#FCA5A5"
             android:textSize="11sp"
             android:textStyle="bold" />
     </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/axKeyboardTranscribeBar"
+        android:layout_width="match_parent"
+        android:layout_height="38dp"
+        android:layout_marginBottom="2dp"
+        android:background="#18181B"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingLeft="6dp"
+        android:paddingRight="4dp"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/axKeyboardTranscribePreview"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginEnd="4dp"
+            android:layout_weight="1"
+            android:ellipsize="start"
+            android:gravity="center_vertical|start"
+            android:maxLines="2"
+            android:text="@string/transcribe_live_listening"
+            android:textColor="#F8FAFC"
+            android:textSize="12sp" />
+
+        <TextView
+            android:id="@+id/axKeyboardBtnTranscribeBackspace"
+            android:layout_width="38dp"
+            android:layout_height="match_parent"
+            android:layout_marginEnd="4dp"
+            android:background="@drawable/bg_ax_keyboard_button"
+            android:gravity="center"
+            android:tag="ctrl_transcribe_back"
+            android:text="⌫"
+            android:textColor="#E2E8F0"
+            android:textSize="14sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/axKeyboardBtnTranscribeInject"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:background="@drawable/bg_ax_keyboard_button_oneshot"
+            android:gravity="center"
+            android:paddingLeft="10dp"
+            android:paddingRight="10dp"
+            android:tag="ctrl_transcribe_inject"
+            android:text="@string/transcribe_live_inject"
+            android:textColor="#F8FAFC"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/axKeyboardKeysContainer"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:orientation="vertical">
 
     <LinearLayout
         android:id="@+id/axKeyboardEsRow"
@@ -983,5 +1071,6 @@
             android:tag="22"
             android:text="→"
             android:textSize="12sp" />
+    </LinearLayout>
     </LinearLayout>
 </LinearLayout>

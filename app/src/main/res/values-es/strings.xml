@@ -314,4 +314,15 @@
     <string name="summary_pan_screen_on_keyboard">Sube la imagen del escritorio mientras el teclado de Android está abierto para ver la parte inferior.</string>
     <string name="title_compact_native_keyboard">Teclado nativo en modo compacto</string>
     <string name="summary_compact_native_keyboard">Oculta por defecto la fila F1-F12 para que las teclas de letras sean más altas.</string>
+    <string name="title_gemini_api_key">API Key de Google Gemini</string>
+    <string name="summary_gemini_api_key">Necesaria para mostrar y usar el dictado Transcribe Live en el teclado nativo.</string>
+    <string name="summary_gemini_api_key_configured">Configurada (termina en %1$s)</string>
+    <string name="dialog_gemini_api_key">Introduce tu API Key de Google Gemini</string>
+    <string name="transcribe_live_listening">Escuchando...</string>
+    <string name="transcribe_live_connecting">Conectando...</string>
+    <string name="transcribe_live_inject">Inyectar</string>
+    <string name="transcribe_live_hide_kb">Ocultar</string>
+    <string name="transcribe_live_show_kb">Teclado</string>
+    <string name="transcribe_live_mic_permission_denied">Se requiere permiso de micrófono para usar Transcribe Live.</string>
+    <string name="transcribe_live_error">Error en Transcribe Live: %1$s</string>
 </resources>

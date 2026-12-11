@@ -141,6 +141,7 @@ public class PreferenceConfiguration {
     private static final String CHECKBOX_SOFT_KEYBOARD_LIVE_MODE = "checkbox_soft_keyboard_live_mode";
     private static final String CHECKBOX_PAN_SCREEN_ON_KEYBOARD = "checkbox_pan_screen_on_keyboard";
     private static final String CHECKBOX_COMPACT_NATIVE_KEYBOARD = "checkbox_compact_native_keyboard";
+    public static final String STRING_GEMINI_API_KEY = "edit_gemini_api_key";
 
     static final String DEFAULT_RESOLUTION = "1280x720";
     static final String DEFAULT_FPS = "60";
@@ -268,6 +269,11 @@ public class PreferenceConfiguration {
     public boolean smartClipboardSyncToast;
     public boolean hideClipboardContent;
     public boolean stickyModifierKey;
+    public String geminiApiKey = "";
+
+    public boolean hasGeminiApiKey() {
+        return geminiApiKey != null && !geminiApiKey.trim().isEmpty();
+    }
     public boolean onlyL3R3;
     public boolean showGuideButton;
     public boolean enableHdr;
@@ -1005,6 +1011,8 @@ private static int getFramePacingValue(Context context) {
         config.softKeyboardLiveMode = prefs.getBoolean(CHECKBOX_SOFT_KEYBOARD_LIVE_MODE, DEFAULT_SOFT_KEYBOARD_LIVE_MODE);
         config.panScreenOnKeyboard = prefs.getBoolean(CHECKBOX_PAN_SCREEN_ON_KEYBOARD, DEFAULT_PAN_SCREEN_ON_KEYBOARD);
         config.compactNativeKeyboard = prefs.getBoolean(CHECKBOX_COMPACT_NATIVE_KEYBOARD, DEFAULT_COMPACT_NATIVE_KEYBOARD);
+        String rawGeminiKey = prefs.getString(STRING_GEMINI_API_KEY, "");
+        config.geminiApiKey = rawGeminiKey != null ? rawGeminiKey.trim() : "";
 
         config.enableKeyboardSquare=prefs.getBoolean("checkbox_enable_keyboard_square",false);
 

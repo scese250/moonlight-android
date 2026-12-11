@@ -1,0 +1,142 @@
+package com.limelight.binding.input.virtual_controller.keyboard;
+
+import android.content.Context;
+import android.os.SystemClock;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
+import android.view.View;
+import android.widget.FrameLayout;
+import android.widget.TextView;
+
+import androidx.test.core.app.ApplicationProvider;
+
+import com.limelight.R;
+import com.limelight.preferences.PreferenceConfiguration;
+
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
+
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = {33})
+public class KeyBoardLayoutControllerTranscribeTest {
+    private Context ctx;
+    private PreferenceConfiguration prefConfig;
+
+    @Before
+    public void setUp() {
+        ctx = ApplicationProvider.getApplicationContext();
+        prefConfig = new PreferenceConfiguration();
+        prefConfig.onscreenKeyboardAutoFitDisabled = true;
+        prefConfig.onscreenKeyboardHeight = 400;
+        prefConfig.onscreenKeyboardWidth = 800;
+        prefConfig.onscreenKeyboardAlignMode = "center";
+        prefConfig.oscKeyboardOpacity = 90;
+    }
+
+    private static void layoutContainer(FrameLayout container, int width, int height) {
+        int wSpec = View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY);
+        int hSpec = View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY);
+        container.measure(wSpec, hSpec);
+        container.layout(0, 0, width, height);
+    }
+
+    private static void tapView(View target) {
+        long t = SystemClock.uptimeMillis();
+        MotionEvent down = MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, 10f, 10f, 0);
+        MotionEvent up = MotionEvent.obtain(t, t + 10, MotionEvent.ACTION_UP, 10f, 10f, 0);
+        target.dispatchTouchEvent(down);
+        target.dispatchTouchEvent(up);
+        down.recycle();
+        up.recycle();
+    }
+
+    @Test
+    public void transcribeButton_isHiddenWithoutApiKey_andVisibleWithApiKey() {
+        FrameLayout container = new FrameLayout(ctx);
+        prefConfig.geminiApiKey = "";
+        KeyBoardLayoutController controller = new KeyBoardLayoutController(container, ctx, prefConfig);
+        controller.refreshLayout();
+
+        View keyboardView = container.getChildAt(0);
+        View transcribeBtn = keyboardView.findViewById(R.id.axKeyboardBtnTranscribe);
+        assertEquals(View.GONE, transcribeBtn.getVisibility());
+
+        prefConfig.geminiApiKey = "AIzaTestKey123";
+        controller.refreshLayout();
+        assertEquals(View.VISIBLE, transcribeBtn.getVisibility());
+    }
+
+    @Test
+    public void collapseButton_hidesAndRestoresKeyboardKeys() {
+        FrameLayout container = new FrameLayout(ctx);
+        layoutContainer(container, 1920, 1080);
+
+        KeyBoardLayoutController controller = new KeyBoardLayoutController(container, ctx, prefConfig);
+        controller.refreshLayout();
+        controller.show();
+        layoutContainer(container, 1920, 1080);
+
+        View keyboardView = container.getChildAt(0);
+        View keysContainer = keyboardView.findViewById(R.id.axKeyboardKeysContainer);
+        TextView collapseBtn = keyboardView.findViewById(R.id.axKeyboardBtnCollapse);
+        int expandedHeight = keyboardView.getHeight();
+        assertEquals(View.VISIBLE, keysContainer.getVisibility());
+
+        tapView(collapseBtn);
+        layoutContainer(container, 1920, 1080);
+
+        assertEquals(View.GONE, keysContainer.getVisibility());
+        assertTrue(keyboardView.getHeight() < expandedHeight);
+
+        tapView(collapseBtn);
+        layoutContainer(container, 1920, 1080);
+
+        assertEquals(View.VISIBLE, keysContainer.getVisibility());
+        assertEquals(expandedHeight, keyboardView.getHeight());
+    }
+
+    @Test
+    public void backspaceEditsPartialPreview_andEnterOrInjectButtonSendsUtf8() {
+        FrameLayout container = new FrameLayout(ctx);
+        prefConfig.geminiApiKey = "AIzaTestKey123";
+        KeyBoardLayoutController controller = new KeyBoardLayoutController(container, ctx, prefConfig);
+        controller.refreshLayout();
+        controller.show();
+
+        List<String> sentTexts = new ArrayList<>();
+        controller.setTextSenderForTest(sentTexts::add);
+
+        View keyboardView = container.getChildAt(0);
+        View backKey = keyboardView.findViewWithTag(String.valueOf(KeyEvent.KEYCODE_DEL));
+        View enterKey = keyboardView.findViewWithTag(String.valueOf(KeyEvent.KEYCODE_ENTER));
+        View injectBtn = keyboardView.findViewById(R.id.axKeyboardBtnTranscribeInject);
+        assertNotNull(backKey);
+        assertNotNull(enterKey);
+        assertNotNull(injectBtn);
+
+        controller.getTranscribeBufferForTest().onInterim("Holaa");
+        tapView(backKey);
+        assertEquals("Hola", controller.getTranscribeBufferForTest().getPreviewText());
+
+        tapView(enterKey);
+        assertEquals(1, sentTexts.size());
+        assertEquals("Hola", sentTexts.get(0));
+        assertEquals("", controller.getTranscribeBufferForTest().getPreviewText());
+
+        controller.getTranscribeBufferForTest().onFinal("Adiós");
+        tapView(injectBtn);
+        assertEquals(2, sentTexts.size());
+        assertEquals("Adiós", sentTexts.get(1));
+        assertEquals("", controller.getTranscribeBufferForTest().getPreviewText());
+    }
+}

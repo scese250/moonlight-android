@@ -4,8 +4,11 @@
 
 package com.limelight.binding.input.virtual_controller.keyboard;
 
+import android.Manifest;
 import android.annotation.SuppressLint;
+import android.app.Activity;
 import android.content.Context;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.os.Build;
 import android.os.Handler;
@@ -20,13 +23,20 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.PopupWindow;
 import android.widget.TextView;
+import android.widget.Toast;
 
+import androidx.annotation.NonNull;
+import androidx.core.app.ActivityCompat;
+import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
+
+import java.nio.charset.StandardCharsets;
 
 import com.limelight.Game;
 import com.limelight.R;
@@ -165,12 +175,34 @@ public class KeyBoardLayoutController {
     private TextView keyPopupText;
     private Runnable hidePopupRunnable;
 
+    public static final int REQUEST_RECORD_AUDIO_PERMISSION = 4102;
+    private static final int UTF8_CHUNK_SIZE = 512;
+
+    interface TextSender {
+        void sendUtf8(String chunk);
+    }
+
     private View fnRowView;
     private View esRowView;
+    private View keysContainerView;
+    private View transcribeBarView;
+    private TextView transcribePreviewText;
+    private ImageView transcribeBtn;
+    private TextView collapseBtn;
     private TextView fnToggleBtn;
     private TextView esToggleBtn;
     private boolean showFnRow;
     private boolean showEsRow = false;
+    private boolean keysCollapsed = false;
+    private int normalKeyboardHeight = 0;
+
+    private final GeminiTranscribeBuffer transcribeBuffer = new GeminiTranscribeBuffer();
+    private final GeminiTranscribeLiveClient transcribeClient = new GeminiTranscribeLiveClient();
+    private boolean transcribeActive = false;
+    private boolean transcribeConnecting = false;
+    private boolean swallowedTranscribeBackDown = false;
+    private boolean pendingInjectOnEnterUp = false;
+    private TextSender textSenderOverride;
 
     private final ModifierStateTracker modifierTracker = new ModifierStateTracker();
     private final Map<Integer, View> modifierViews = new HashMap<>();
@@ -259,10 +291,78 @@ public class KeyBoardLayoutController {
     }
 
     private void initHeaderControls() {
+        keysContainerView = keyboardView.findViewById(R.id.axKeyboardKeysContainer);
         fnRowView = keyboardView.findViewById(R.id.axKeyboardFnRow);
         esRowView = keyboardView.findViewById(R.id.axKeyboardEsRow);
         fnToggleBtn = keyboardView.findViewById(R.id.axKeyboardBtnFn);
         esToggleBtn = keyboardView.findViewById(R.id.axKeyboardBtnEs);
+        transcribeBtn = keyboardView.findViewById(R.id.axKeyboardBtnTranscribe);
+        collapseBtn = keyboardView.findViewById(R.id.axKeyboardBtnCollapse);
+        transcribeBarView = keyboardView.findViewById(R.id.axKeyboardTranscribeBar);
+        transcribePreviewText = keyboardView.findViewById(R.id.axKeyboardTranscribePreview);
+        updateTranscribeControlsVisibility();
+        updateCollapseUi();
+        updateTranscribeBarUi();
+    }
+
+    void setTextSenderForTest(TextSender sender) {
+        this.textSenderOverride = sender;
+    }
+
+    GeminiTranscribeBuffer getTranscribeBufferForTest() {
+        return transcribeBuffer;
+    }
+
+    void updateTranscribeControlsVisibility() {
+        if (transcribeBtn != null) {
+            boolean hasKey = prefConfig != null && prefConfig.hasGeminiApiKey();
+            transcribeBtn.setVisibility(hasKey ? View.VISIBLE : View.GONE);
+            if (!hasKey && (transcribeActive || transcribeConnecting)) {
+                stopTranscribeLive();
+            }
+        }
+    }
+
+    private void updateCollapseUi() {
+        if (keysContainerView != null) {
+            keysContainerView.setVisibility(keysCollapsed ? View.GONE : View.VISIBLE);
+        }
+        if (collapseBtn != null) {
+            collapseBtn.setText(keysCollapsed ? R.string.transcribe_live_show_kb : R.string.transcribe_live_hide_kb);
+            collapseBtn.setBackgroundResource(keysCollapsed
+                    ? R.drawable.bg_ax_keyboard_button_oneshot
+                    : R.drawable.bg_ax_keyboard_button);
+        }
+    }
+
+    private void updateTranscribeBarUi() {
+        boolean showBar = transcribeActive || transcribeConnecting || transcribeBuffer.hasText();
+        int desiredVisibility = showBar ? View.VISIBLE : View.GONE;
+        boolean visibilityChanged = transcribeBarView != null && transcribeBarView.getVisibility() != desiredVisibility;
+        if (transcribeBarView != null) {
+            transcribeBarView.setVisibility(desiredVisibility);
+        }
+        if (transcribeBtn != null) {
+            boolean recordingVisual = transcribeActive || transcribeConnecting;
+            transcribeBtn.setBackgroundResource(recordingVisual
+                    ? R.drawable.bg_ax_keyboard_button_recording
+                    : R.drawable.bg_ax_keyboard_button);
+        }
+        if (transcribePreviewText != null) {
+            String preview = transcribeBuffer.getPreviewText();
+            if (!preview.isEmpty()) {
+                transcribePreviewText.setText(preview);
+            } else if (transcribeConnecting) {
+                transcribePreviewText.setText(R.string.transcribe_live_connecting);
+            } else if (transcribeActive) {
+                transcribePreviewText.setText(R.string.transcribe_live_listening);
+            } else {
+                transcribePreviewText.setText("");
+            }
+        }
+        if (visibilityChanged && keysCollapsed) {
+            adjustKeyboardHeightForCollapsedState(false);
+        }
     }
 
     private void applyRowVisibility() {
@@ -308,6 +408,42 @@ public class KeyBoardLayoutController {
                 }
                 return true;
             }
+            if (TextUtils.equals("ctrl_collapse", tag)) {
+                if (eventAction == MotionEvent.ACTION_UP) {
+                    toggleKeysCollapsed();
+                }
+                return true;
+            }
+            if (TextUtils.equals("ctrl_transcribe", tag)) {
+                if (eventAction == MotionEvent.ACTION_UP) {
+                    toggleTranscribeLive();
+                }
+                return true;
+            }
+            if (TextUtils.equals("ctrl_transcribe_back", tag)) {
+                if (eventAction == MotionEvent.ACTION_DOWN) {
+                    triggerKeyDownHaptic();
+                    v.setBackgroundResource(R.drawable.bg_ax_keyboard_button_confirm);
+                    handleTranscribeBackspace();
+                } else if (eventAction == MotionEvent.ACTION_UP || eventAction == MotionEvent.ACTION_CANCEL) {
+                    triggerKeyUpHaptic();
+                    v.setBackgroundResource(R.drawable.bg_ax_keyboard_button);
+                }
+                return true;
+            }
+            if (TextUtils.equals("ctrl_transcribe_inject", tag)) {
+                if (eventAction == MotionEvent.ACTION_DOWN) {
+                    triggerKeyDownHaptic();
+                    v.setBackgroundResource(R.drawable.bg_ax_keyboard_button_confirm);
+                } else if (eventAction == MotionEvent.ACTION_UP) {
+                    triggerKeyUpHaptic();
+                    v.setBackgroundResource(R.drawable.bg_ax_keyboard_button_oneshot);
+                    injectTranscribeText();
+                } else if (eventAction == MotionEvent.ACTION_CANCEL) {
+                    v.setBackgroundResource(R.drawable.bg_ax_keyboard_button_oneshot);
+                }
+                return true;
+            }
             if (TextUtils.equals("ctrl_ime", tag)) {
                 if (eventAction == MotionEvent.ACTION_UP) {
                     hide();
@@ -329,6 +465,54 @@ public class KeyBoardLayoutController {
                 keyCode = Integer.parseInt(tag);
             } catch (NumberFormatException ignored) {
                 return false;
+            }
+
+            if (keyCode == KeyEvent.KEYCODE_DEL) {
+                if (eventAction == MotionEvent.ACTION_DOWN || eventAction == MotionEvent.ACTION_POINTER_DOWN) {
+                    if (transcribeBuffer.hasText()) {
+                        swallowedTranscribeBackDown = true;
+                        triggerKeyDownHaptic();
+                        v.setBackgroundResource(R.drawable.bg_ax_keyboard_button_confirm);
+                        handleTranscribeBackspace();
+                        return true;
+                    }
+                    swallowedTranscribeBackDown = false;
+                } else if (eventAction == MotionEvent.ACTION_UP
+                        || eventAction == MotionEvent.ACTION_POINTER_UP
+                        || eventAction == MotionEvent.ACTION_CANCEL) {
+                    if (swallowedTranscribeBackDown) {
+                        swallowedTranscribeBackDown = false;
+                        triggerKeyUpHaptic();
+                        v.setBackgroundResource(R.drawable.bg_ax_keyboard_button);
+                        return true;
+                    }
+                }
+            }
+
+            if (keyCode == KeyEvent.KEYCODE_ENTER) {
+                if (eventAction == MotionEvent.ACTION_DOWN || eventAction == MotionEvent.ACTION_POINTER_DOWN) {
+                    if (transcribeBuffer.hasText()) {
+                        pendingInjectOnEnterUp = true;
+                        triggerKeyDownHaptic();
+                        v.setBackgroundResource(R.drawable.bg_ax_keyboard_button_confirm);
+                        return true;
+                    }
+                    pendingInjectOnEnterUp = false;
+                } else if (eventAction == MotionEvent.ACTION_UP || eventAction == MotionEvent.ACTION_POINTER_UP) {
+                    if (pendingInjectOnEnterUp) {
+                        pendingInjectOnEnterUp = false;
+                        triggerKeyUpHaptic();
+                        v.setBackgroundResource(R.drawable.bg_ax_keyboard_button);
+                        injectTranscribeText();
+                        return true;
+                    }
+                } else if (eventAction == MotionEvent.ACTION_CANCEL) {
+                    if (pendingInjectOnEnterUp) {
+                        pendingInjectOnEnterUp = false;
+                        v.setBackgroundResource(R.drawable.bg_ax_keyboard_button);
+                        return true;
+                    }
+                }
             }
 
             boolean _isModifierKey = isModifierKey(keyCode);
@@ -378,39 +562,233 @@ public class KeyBoardLayoutController {
             return true;
         };
 
-        for (int i = 0; i < keyboardView.getChildCount(); i++) {
-            View rowChild = keyboardView.getChildAt(i);
-            if (!(rowChild instanceof LinearLayout)) {
-                continue;
-            }
-            LinearLayout keyboardRow = (LinearLayout) rowChild;
-            for (int j = 0; j < keyboardRow.getChildCount(); j++) {
-                View child = keyboardRow.getChildAt(j);
-                Object rawTag = child.getTag();
-                if (!(rawTag instanceof String)) {
-                    continue;
-                }
+        bindKeyListenersRecursive(keyboardView, touchListener);
+    }
+
+    private void bindKeyListenersRecursive(ViewGroup container, View.OnTouchListener touchListener) {
+        for (int i = 0; i < container.getChildCount(); i++) {
+            View child = container.getChildAt(i);
+            Object rawTag = child.getTag();
+            if (rawTag instanceof String) {
                 String keyTag = (String) rawTag;
-                child.setOnTouchListener(touchListener);
-                if (keyTag.startsWith("ctrl_") || keyTag.startsWith("utf8:") || TextUtils.equals("hide", keyTag)) {
+                if (!TextUtils.equals("ctrl_row", keyTag)) {
+                    child.setOnTouchListener(touchListener);
+                    if (!keyTag.startsWith("ctrl_") && !keyTag.startsWith("utf8:") && !TextUtils.equals("hide", keyTag)) {
+                        try {
+                            int keycode = Integer.parseInt(keyTag);
+                            if (isModifierKey(keycode)) {
+                                modifierViews.put(keycode, child);
+                                longClickRunnables.put(keycode, () -> {
+                                    if (modifierTracker.onModifierLongPress(keycode)) {
+                                        updateModifierVisual(keycode);
+                                        if (prefConfig.enableKeyboardVibrate) {
+                                            child.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                                        }
+                                    }
+                                });
+                            }
+                        } catch (NumberFormatException ignored) {
+                        }
+                    }
                     continue;
                 }
-                try {
-                    int keycode = Integer.parseInt(keyTag);
-                    if (isModifierKey(keycode)) {
-                        modifierViews.put(keycode, child);
-                        longClickRunnables.put(keycode, () -> {
-                            if (modifierTracker.onModifierLongPress(keycode)) {
-                                updateModifierVisual(keycode);
-                                if (prefConfig.enableKeyboardVibrate) {
-                                    child.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
-                                }
-                            }
-                        });
-                    }
-                } catch (NumberFormatException ignored) {
-                }
             }
+            if (child instanceof ViewGroup) {
+                bindKeyListenersRecursive((ViewGroup) child, touchListener);
+            }
+        }
+    }
+
+    private void toggleKeysCollapsed() {
+        ViewGroup.LayoutParams rawParams = keyboardView.getLayoutParams();
+        boolean wasDockedAtBottom = false;
+        if (rawParams instanceof FrameLayout.LayoutParams && frame_layout != null && frame_layout.getHeight() > 0) {
+            FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) rawParams;
+            int currentH = keyboardView.getHeight() > 0 ? keyboardView.getHeight() : lp.height;
+            wasDockedAtBottom = (lp.topMargin + currentH) >= (getParentHeight() - dip2px(context, 8));
+        }
+
+        keysCollapsed = !keysCollapsed;
+        updateCollapseUi();
+        adjustKeyboardHeightForCollapsedState(wasDockedAtBottom);
+    }
+
+    private void adjustKeyboardHeightForCollapsedState(boolean dockToBottomIfWasBottom) {
+        ViewGroup.LayoutParams rawParams = keyboardView.getLayoutParams();
+        if (!(rawParams instanceof FrameLayout.LayoutParams)) {
+            return;
+        }
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) rawParams;
+        int parentW = getParentWidth();
+        int parentH = getParentHeight();
+        int kbW = lp.width == ViewGroup.LayoutParams.MATCH_PARENT
+                ? parentW
+                : (keyboardView.getWidth() > 0 ? keyboardView.getWidth() : Math.max(0, lp.width));
+
+        boolean currentlyDockedAtBottom = dockToBottomIfWasBottom
+                || (keyboardView.getHeight() > 0
+                && (lp.topMargin + keyboardView.getHeight()) >= (parentH - dip2px(context, 8)));
+
+        int targetH;
+        if (keysCollapsed) {
+            int wSpec = View.MeasureSpec.makeMeasureSpec(kbW > 0 ? kbW : parentW, View.MeasureSpec.EXACTLY);
+            int hSpec = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED);
+            keyboardView.measure(wSpec, hSpec);
+            targetH = Math.max(1, keyboardView.getMeasuredHeight());
+            lp.height = ViewGroup.LayoutParams.WRAP_CONTENT;
+        } else {
+            targetH = normalKeyboardHeight > 0 ? normalKeyboardHeight : dip2px(context, 200);
+            lp.height = targetH;
+        }
+
+        if (currentlyDockedAtBottom) {
+            lp.topMargin = Math.max(0, parentH - targetH);
+        } else {
+            lp.topMargin = Math.max(0, Math.min(lp.topMargin, Math.max(0, parentH - targetH)));
+        }
+        keyboardView.requestLayout();
+    }
+
+    private void toggleTranscribeLive() {
+        if (transcribeActive || transcribeConnecting) {
+            stopTranscribeLive();
+            return;
+        }
+        if (prefConfig == null || !prefConfig.hasGeminiApiKey()) {
+            updateTranscribeControlsVisibility();
+            return;
+        }
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            if (context instanceof Activity) {
+                ActivityCompat.requestPermissions(
+                        (Activity) context,
+                        new String[]{Manifest.permission.RECORD_AUDIO},
+                        REQUEST_RECORD_AUDIO_PERMISSION
+                );
+            } else {
+                Toast.makeText(context, R.string.transcribe_live_mic_permission_denied, Toast.LENGTH_SHORT).show();
+            }
+            return;
+        }
+        startTranscribeLiveSession();
+    }
+
+    public void onAudioPermissionResult(boolean granted) {
+        if (!granted) {
+            Toast.makeText(context, R.string.transcribe_live_mic_permission_denied, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (shown && prefConfig != null && prefConfig.hasGeminiApiKey()) {
+            startTranscribeLiveSession();
+        }
+    }
+
+    private void startTranscribeLiveSession() {
+        if (prefConfig == null || !prefConfig.hasGeminiApiKey()) {
+            return;
+        }
+        transcribeConnecting = true;
+        transcribeActive = false;
+        updateTranscribeBarUi();
+
+        transcribeClient.start(prefConfig.geminiApiKey, new GeminiTranscribeLiveClient.Callback() {
+            @Override
+            public void onConnected() {
+                handler.post(() -> {
+                    transcribeConnecting = false;
+                    transcribeActive = true;
+                    updateTranscribeBarUi();
+                });
+            }
+
+            @Override
+            public void onInterimTranscription(@NonNull String text) {
+                handler.post(() -> {
+                    if (!transcribeActive && !transcribeConnecting) {
+                        return;
+                    }
+                    transcribeBuffer.onInterim(text);
+                    updateTranscribeBarUi();
+                });
+            }
+
+            @Override
+            public void onFinalTranscription(@NonNull String text) {
+                handler.post(() -> {
+                    if (!transcribeActive && !transcribeConnecting) {
+                        return;
+                    }
+                    transcribeBuffer.onFinal(text);
+                    updateTranscribeBarUi();
+                });
+            }
+
+            @Override
+            public void onError(@NonNull String message) {
+                handler.post(() -> {
+                    transcribeConnecting = false;
+                    transcribeActive = false;
+                    updateTranscribeBarUi();
+                    Toast.makeText(
+                            context,
+                            context.getString(R.string.transcribe_live_error, message),
+                            Toast.LENGTH_SHORT
+                    ).show();
+                });
+            }
+
+            @Override
+            public void onClosed() {
+                handler.post(() -> {
+                    transcribeConnecting = false;
+                    transcribeActive = false;
+                    updateTranscribeBarUi();
+                });
+            }
+        });
+    }
+
+    public void stopTranscribeLive() {
+        transcribeConnecting = false;
+        transcribeActive = false;
+        transcribeClient.stop();
+        updateTranscribeBarUi();
+    }
+
+    private void handleTranscribeBackspace() {
+        if (transcribeBuffer.backspace()) {
+            updateTranscribeBarUi();
+        }
+    }
+
+    void injectTranscribeText() {
+        String toSend = transcribeBuffer.consumeForInjection();
+        updateTranscribeBarUi();
+        if (toSend.isEmpty()) {
+            return;
+        }
+        sendUtf8TextChunked(toSend);
+        releaseOneShotModifiers();
+    }
+
+    private void sendUtf8TextChunked(String text) {
+        TextSender sender = textSenderOverride != null ? textSenderOverride : chunk -> {
+            if (Game.instance != null && Game.instance.connected && Game.instance.conn != null) {
+                Game.instance.conn.sendUtf8Text(chunk);
+            }
+        };
+        byte[] utf8 = text.getBytes(StandardCharsets.UTF_8);
+        int offset = 0;
+        while (offset < utf8.length) {
+            int end = Math.min(offset + UTF8_CHUNK_SIZE, utf8.length);
+            while (end < utf8.length && (utf8[end] & 0xC0) == 0x80) {
+                end--;
+            }
+            if (end <= offset) {
+                end = Math.min(offset + UTF8_CHUNK_SIZE, utf8.length);
+            }
+            sender.sendUtf8(new String(utf8, offset, end - offset, StandardCharsets.UTF_8));
+            offset = end;
         }
     }
 
@@ -753,6 +1131,7 @@ public class KeyBoardLayoutController {
         for (Integer modCode : modifierViews.keySet()) {
             updateModifierVisual(modCode);
         }
+        stopTranscribeLive();
         keyboardView.setVisibility(View.GONE);
         if (!temporary) {
             shown = false;
@@ -768,6 +1147,7 @@ public class KeyBoardLayoutController {
     }
 
     public void show() {
+        updateTranscribeControlsVisibility();
         keyboardView.setVisibility(View.VISIBLE);
         shown = true;
         if (viewCallbacks != null) {
@@ -803,6 +1183,11 @@ public class KeyBoardLayoutController {
             width = ViewGroup.LayoutParams.MATCH_PARENT;
             height = (int) (screen.heightPixels * 0.5);
         }
+        normalKeyboardHeight = height;
+        keysCollapsed = false;
+        updateCollapseUi();
+        updateTranscribeControlsVisibility();
+        updateTranscribeBarUi();
 
         int parentW = getParentWidth();
         int parentH = getParentHeight();

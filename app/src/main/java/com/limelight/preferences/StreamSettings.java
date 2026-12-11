@@ -956,6 +956,30 @@ public class StreamSettings extends AppCompatActivity {
                     }
                 });
             }
+
+            EditTextPreference geminiApiKeyPref = findPreference(PreferenceConfiguration.STRING_GEMINI_API_KEY);
+            if (geminiApiKeyPref != null) {
+                geminiApiKeyPref.setOnBindEditTextListener((EditText editText) -> {
+                    editText.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+                    editText.setSingleLine(true);
+                });
+                geminiApiKeyPref.setSummaryProvider((Preference.SummaryProvider<EditTextPreference>) preference -> {
+                    String current = preference.getText();
+                    if (TextUtils.isEmpty(current) || current.trim().isEmpty()) {
+                        return getString(R.string.summary_gemini_api_key);
+                    }
+                    String trimmed = current.trim();
+                    String tail = trimmed.length() > 4 ? trimmed.substring(trimmed.length() - 4) : trimmed;
+                    return getString(R.string.summary_gemini_api_key_configured, tail);
+                });
+                geminiApiKeyPref.setOnPreferenceChangeListener((preference, newValue) -> {
+                    String trimmed = newValue != null ? newValue.toString().trim() : "";
+                    getPrefs().edit().putString(PreferenceConfiguration.STRING_GEMINI_API_KEY, trimmed).apply();
+                    ((EditTextPreference) preference).setText(trimmed);
+                    Toast.makeText(getActivity(), getString(R.string.pref_set_success), Toast.LENGTH_SHORT).show();
+                    return false;
+                });
+            }
         }
 
         private void removeEntryFromListAndSetValue(String resolutionPrefString, String entryToRemove, String nextDefault) {

@@ -556,6 +556,11 @@ public class ExternalDisplayControlActivity extends AppCompatActivity implements
             } else {
                 Toast.makeText(this, getString(R.string.permission_denied), Toast.LENGTH_SHORT).show();
             }
+        } else if (requestCode == KeyBoardLayoutController.REQUEST_RECORD_AUDIO_PERMISSION) {
+            if (keyBoardLayoutController != null) {
+                boolean granted = grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+                keyBoardLayoutController.onAudioPermissionResult(granted);
+            }
         }
     }
 
