@@ -178,10 +178,11 @@ public class KeyBoardLayoutController {
     private Runnable activeRepeatRunnable;
     private float dragStartRawX;
     private float dragStartRawY;
-    private float dragStartTranslationX;
-    private float dragStartTranslationY;
+    private int dragStartMarginLeft;
+    private int dragStartMarginTop;
     private long lastDragTapTime = 0;
-    private Insets safeInsets = Insets.NONE;
+    private boolean userDraggedPosition = false;
+    private View.OnLayoutChangeListener initialPositionListener;
 
     static {
         MODIFIER_KEY_CODES.add(KeyEvent.KEYCODE_ALT_LEFT);
@@ -414,17 +415,30 @@ public class KeyBoardLayoutController {
     }
 
     private boolean handleDragTouch(View v, MotionEvent event) {
+        ViewGroup.LayoutParams rawParams = keyboardView.getLayoutParams();
+        if (!(rawParams instanceof FrameLayout.LayoutParams)) {
+            return false;
+        }
+        FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) rawParams;
+
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
                 dragStartRawX = event.getRawX();
                 dragStartRawY = event.getRawY();
-                dragStartTranslationX = keyboardView.getTranslationX();
-                dragStartTranslationY = keyboardView.getTranslationY();
+                dragStartMarginLeft = params.leftMargin;
+                dragStartMarginTop = params.topMargin;
                 v.setBackgroundResource(R.drawable.bg_ax_keyboard_button_confirm);
                 long now = System.currentTimeMillis();
                 if (now - lastDragTapTime < 300) {
+                    int parentW = getParentWidth();
+                    int parentH = getParentHeight();
+                    userDraggedPosition = false;
+                    applyDefaultMargins(params, parentW, parentH);
+                    dragStartMarginLeft = params.leftMargin;
+                    dragStartMarginTop = params.topMargin;
                     keyboardView.setTranslationX(0f);
                     keyboardView.setTranslationY(0f);
+                    keyboardView.requestLayout();
                     lastDragTapTime = 0;
                 } else {
                     lastDragTapTime = now;
@@ -434,28 +448,37 @@ public class KeyBoardLayoutController {
             case MotionEvent.ACTION_MOVE:
                 float dx = event.getRawX() - dragStartRawX;
                 float dy = event.getRawY() - dragStartRawY;
-                float newTx = dragStartTranslationX + dx;
-                float newTy = dragStartTranslationY + dy;
+                int parentW = getParentWidth();
+                int parentH = getParentHeight();
+                int kbW = keyboardView.getWidth() > 0
+                        ? keyboardView.getWidth()
+                        : (params.width == ViewGroup.LayoutParams.MATCH_PARENT ? parentW : Math.max(0, params.width));
+                int kbH = keyboardView.getHeight() > 0 ? keyboardView.getHeight() : Math.max(0, params.height);
 
-                if (frame_layout != null && frame_layout.getHeight() > 0 && frame_layout.getWidth() > 0) {
-                    int parentW = frame_layout.getWidth();
-                    int kbW = keyboardView.getWidth();
-                    if (kbW >= parentW - 4) {
-                        newTx = 0f;
-                    } else {
-                        float minTx = safeInsets.left - keyboardView.getLeft();
-                        float maxTx = Math.max(minTx, (parentW - safeInsets.right) - keyboardView.getLeft() - kbW);
-                        newTx = Math.max(minTx, Math.min(newTx, maxTx));
-                    }
-
-                    int parentH = frame_layout.getHeight();
-                    int kbH = keyboardView.getHeight();
-                    float minTy = safeInsets.top - keyboardView.getTop();
-                    float maxTy = Math.max(minTy, (parentH - safeInsets.bottom) - keyboardView.getTop() - kbH);
-                    newTy = Math.max(minTy, Math.min(newTy, maxTy));
+                int newLeft;
+                if (kbW >= parentW - 4) {
+                    newLeft = 0;
+                } else {
+                    int maxLeft = Math.max(0, parentW - kbW);
+                    newLeft = Math.max(0, Math.min(Math.round(dragStartMarginLeft + dx), maxLeft));
                 }
-                keyboardView.setTranslationX(newTx);
-                keyboardView.setTranslationY(newTy);
+
+                int maxTop = Math.max(0, parentH - kbH);
+                int newTop = Math.max(0, Math.min(Math.round(dragStartMarginTop + dy), maxTop));
+
+                userDraggedPosition = true;
+                keyboardView.setTranslationX(0f);
+                keyboardView.setTranslationY(0f);
+                if (params.gravity != (Gravity.TOP | Gravity.START)
+                        || params.leftMargin != newLeft
+                        || params.topMargin != newTop) {
+                    params.gravity = Gravity.TOP | Gravity.START;
+                    params.leftMargin = newLeft;
+                    params.topMargin = newTop;
+                    params.rightMargin = 0;
+                    params.bottomMargin = 0;
+                    keyboardView.requestLayout();
+                }
                 return true;
 
             case MotionEvent.ACTION_UP:
@@ -466,6 +489,59 @@ public class KeyBoardLayoutController {
             default:
                 return false;
         }
+    }
+
+    private int getParentWidth() {
+        if (frame_layout != null && frame_layout.getWidth() > 0) {
+            return frame_layout.getWidth();
+        }
+        return context.getResources().getDisplayMetrics().widthPixels;
+    }
+
+    private int getParentHeight() {
+        if (frame_layout != null && frame_layout.getHeight() > 0) {
+            return frame_layout.getHeight();
+        }
+        return context.getResources().getDisplayMetrics().heightPixels;
+    }
+
+    private Insets readRootSafeInsets() {
+        if (frame_layout == null) {
+            return Insets.NONE;
+        }
+        WindowInsetsCompat rootInsets = ViewCompat.getRootWindowInsets(frame_layout);
+        if (rootInsets == null) {
+            return Insets.NONE;
+        }
+        return rootInsets.getInsets(WindowInsetsCompat.Type.displayCutout() | WindowInsetsCompat.Type.systemBars());
+    }
+
+    private int computeDefaultLeftMargin(int kbWidth, int parentWidth, Insets safe) {
+        if (kbWidth == ViewGroup.LayoutParams.MATCH_PARENT || kbWidth >= parentWidth - 4) {
+            return 0;
+        }
+        switch (prefConfig.onscreenKeyboardAlignMode) {
+            case "left":
+                return Math.max(0, safe.left);
+            case "right":
+                return Math.max(0, parentWidth - safe.right - kbWidth);
+            case "center":
+            default:
+                return Math.max(0, (parentWidth - kbWidth) / 2);
+        }
+    }
+
+    private void applyDefaultMargins(FrameLayout.LayoutParams params, int parentW, int parentH) {
+        int resolvedW = params.width == ViewGroup.LayoutParams.MATCH_PARENT
+                ? parentW
+                : (keyboardView.getWidth() > 0 ? keyboardView.getWidth() : params.width);
+        int resolvedH = keyboardView.getHeight() > 0 ? keyboardView.getHeight() : Math.max(0, params.height);
+        Insets safe = readRootSafeInsets();
+        params.gravity = Gravity.TOP | Gravity.START;
+        params.leftMargin = computeDefaultLeftMargin(resolvedW, parentW, safe);
+        params.topMargin = Math.max(0, parentH - resolvedH);
+        params.rightMargin = 0;
+        params.bottomMargin = 0;
     }
 
     private boolean handleUtf8KeyTouch(View v, int eventAction, String ch) {
@@ -708,7 +784,13 @@ public class KeyBoardLayoutController {
     }
 
     public void refreshLayout() {
+        if (initialPositionListener != null) {
+            frame_layout.removeOnLayoutChangeListener(initialPositionListener);
+            initialPositionListener = null;
+        }
         frame_layout.removeView(keyboardView);
+        frame_layout.setClipChildren(false);
+        frame_layout.setClipToPadding(false);
 
         int height;
         int width;
@@ -721,33 +803,58 @@ public class KeyBoardLayoutController {
             width = ViewGroup.LayoutParams.MATCH_PARENT;
             height = (int) (screen.heightPixels * 0.5);
         }
+
+        int parentW = getParentWidth();
+        int parentH = getParentHeight();
         FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(width, height);
-        params.gravity = Gravity.BOTTOM;
-        switch (prefConfig.onscreenKeyboardAlignMode) {
-            case "left":
-                params.gravity |= Gravity.START;
-                break;
-            case "right":
-                params.gravity |= Gravity.END;
-                break;
-            case "center":
-            default:
-                params.gravity |= Gravity.CENTER_HORIZONTAL;
-                break;
-        }
+        userDraggedPosition = false;
+        applyDefaultMargins(params, parentW, parentH);
 
         keyboardView.setTranslationX(0f);
         keyboardView.setTranslationY(0f);
         keyboardView.setAlpha(prefConfig.oscKeyboardOpacity / 100f);
+
         final int basePad = dip2px(context, 3);
-        ViewCompat.setOnApplyWindowInsetsListener(keyboardView, (v, insets) -> {
-            Insets safe = insets.getInsets(WindowInsetsCompat.Type.displayCutout() | WindowInsetsCompat.Type.systemBars());
-            safeInsets = safe;
-            v.setPadding(basePad + safe.left, basePad, basePad + safe.right, basePad);
-            return insets;
-        });
+        Insets safe = readRootSafeInsets();
+        if (width == ViewGroup.LayoutParams.MATCH_PARENT) {
+            keyboardView.setPadding(basePad + safe.left, basePad, basePad + safe.right, basePad);
+        } else {
+            keyboardView.setPadding(basePad, basePad, basePad, basePad);
+        }
+
         frame_layout.addView(keyboardView, params);
-        ViewCompat.requestApplyInsets(keyboardView);
+
+        if (frame_layout.getHeight() <= 0 || frame_layout.getWidth() <= 0) {
+            initialPositionListener = new View.OnLayoutChangeListener() {
+                @Override
+                public void onLayoutChange(View v, int left, int top, int right, int bottom,
+                                           int oldLeft, int oldTop, int oldRight, int oldBottom) {
+                    int w = right - left;
+                    int h = bottom - top;
+                    if (w <= 0 || h <= 0) {
+                        return;
+                    }
+                    v.removeOnLayoutChangeListener(this);
+                    if (initialPositionListener == this) {
+                        initialPositionListener = null;
+                    }
+                    if (userDraggedPosition) {
+                        return;
+                    }
+                    ViewGroup.LayoutParams rawLp = keyboardView.getLayoutParams();
+                    if (rawLp instanceof FrameLayout.LayoutParams) {
+                        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) rawLp;
+                        applyDefaultMargins(lp, w, h);
+                        if (lp.width == ViewGroup.LayoutParams.MATCH_PARENT) {
+                            Insets postSafe = readRootSafeInsets();
+                            keyboardView.setPadding(basePad + postSafe.left, basePad, basePad + postSafe.right, basePad);
+                        }
+                        keyboardView.post(keyboardView::requestLayout);
+                    }
+                }
+            };
+            frame_layout.addOnLayoutChangeListener(initialPositionListener);
+        }
     }
 
     public int dip2px(Context context, float dpValue) {
