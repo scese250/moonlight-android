@@ -32,6 +32,7 @@ public class SoftKeyboardOverlay {
         void onSendKey(short vkCode, byte modifiers);
         void onSendUtf8Text(String text);
         void onPasteRequested();
+        void onTogglePan(boolean enabled);
     }
 
     public static final class TextDelta {
@@ -48,6 +49,7 @@ public class SoftKeyboardOverlay {
     private final StreamInputEditText editText;
     private final TextView sendButton;
     private final TextView modeToggleButton;
+    private final TextView panToggleButton;
     private final TextView ctrlButton;
     private final TextView altButton;
     private final TextView winButton;
@@ -56,6 +58,7 @@ public class SoftKeyboardOverlay {
     private final KeyCharacterMap keyCharacterMap = KeyCharacterMap.load(KeyCharacterMap.VIRTUAL_KEYBOARD);
 
     private boolean liveMode;
+    private boolean panEnabled;
     private boolean ctrlLatched = false;
     private boolean altLatched = false;
     private boolean winLatched = false;
@@ -63,14 +66,16 @@ public class SoftKeyboardOverlay {
     private boolean programmaticEdit = false;
     private String lastSyncedText = "";
 
-    public SoftKeyboardOverlay(View rootOverlay, Callbacks callbacks, boolean initialLiveMode) {
+    public SoftKeyboardOverlay(View rootOverlay, Callbacks callbacks, boolean initialLiveMode, boolean initialPanEnabled) {
         this.rootOverlay = rootOverlay;
         this.callbacks = callbacks;
         this.liveMode = initialLiveMode;
+        this.panEnabled = initialPanEnabled;
 
         this.editText = rootOverlay.findViewById(R.id.softKeyboardEditText);
         this.sendButton = rootOverlay.findViewById(R.id.softKeyboardSendBtn);
         this.modeToggleButton = rootOverlay.findViewById(R.id.softKeyModeToggle);
+        this.panToggleButton = rootOverlay.findViewById(R.id.softKeyPanToggle);
         this.ctrlButton = rootOverlay.findViewById(R.id.softKeyCtrl);
         this.altButton = rootOverlay.findViewById(R.id.softKeyAlt);
         this.winButton = rootOverlay.findViewById(R.id.softKeyWin);
@@ -142,6 +147,17 @@ public class SoftKeyboardOverlay {
             clearInputBuffer();
             updateModeUi();
         });
+
+        if (panToggleButton != null) {
+            panToggleButton.setOnClickListener(v -> {
+                panEnabled = !panEnabled;
+                updatePanUi();
+                if (callbacks != null) {
+                    callbacks.onTogglePan(panEnabled);
+                }
+            });
+            updatePanUi();
+        }
 
         rootOverlay.findViewById(R.id.softKeySwitchNative).setOnClickListener(v -> {
             if (callbacks != null) {
@@ -369,6 +385,14 @@ public class SoftKeyboardOverlay {
         }
     }
 
+    private void updatePanUi() {
+        if (panToggleButton == null) {
+            return;
+        }
+        panToggleButton.setBackgroundResource(panEnabled ? R.drawable.bg_soft_kb_pill_active : R.drawable.bg_soft_kb_pill);
+        panToggleButton.setTextColor(panEnabled ? 0xFFFFFFFF : 0xFFE2E8F0);
+    }
+
     public void clearInputBuffer() {
         programmaticEdit = true;
         editText.setText("");
@@ -378,6 +402,7 @@ public class SoftKeyboardOverlay {
 
     public void show() {
         rootOverlay.setVisibility(View.VISIBLE);
+        editText.setCursorVisible(true);
         editText.requestFocus();
     }
 

@@ -24,6 +24,10 @@ import android.widget.LinearLayout;
 import android.widget.PopupWindow;
 import android.widget.TextView;
 
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
+
 import com.limelight.Game;
 import com.limelight.R;
 import com.limelight.preferences.PreferenceConfiguration;
@@ -432,12 +436,21 @@ public class KeyBoardLayoutController {
                 float newTx = dragStartTranslationX + dx;
                 float newTy = dragStartTranslationY + dy;
 
-                if (frame_layout != null && frame_layout.getHeight() > 0) {
-                    float minTx = -keyboardView.getLeft();
-                    float maxTx = frame_layout.getWidth() - keyboardView.getRight();
+                if (frame_layout != null && frame_layout.getHeight() > 0 && frame_layout.getWidth() > 0) {
+                    int parentW = frame_layout.getWidth();
+                    int kbW = keyboardView.getWidth();
+                    if (kbW >= parentW - 4) {
+                        newTx = 0f;
+                    } else {
+                        float minTx = -keyboardView.getLeft();
+                        float maxTx = Math.max(minTx, parentW - keyboardView.getLeft() - kbW);
+                        newTx = Math.max(minTx, Math.min(newTx, maxTx));
+                    }
+
+                    int parentH = frame_layout.getHeight();
+                    int kbH = keyboardView.getHeight();
                     float minTy = -keyboardView.getTop();
-                    float maxTy = frame_layout.getHeight() - keyboardView.getBottom();
-                    newTx = Math.max(minTx, Math.min(newTx, maxTx));
+                    float maxTy = Math.max(minTy, parentH - keyboardView.getTop() - kbH);
                     newTy = Math.max(minTy, Math.min(newTy, maxTy));
                 }
                 keyboardView.setTranslationX(newTx);
@@ -704,7 +717,7 @@ public class KeyBoardLayoutController {
             width = widthPreference == 1000 ? ViewGroup.LayoutParams.MATCH_PARENT : dip2px(context, widthPreference);
         } else {
             DisplayMetrics screen = context.getResources().getDisplayMetrics();
-            width = screen.widthPixels;
+            width = ViewGroup.LayoutParams.MATCH_PARENT;
             height = (int) (screen.heightPixels * 0.5);
         }
         FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(width, height);
@@ -722,8 +735,17 @@ public class KeyBoardLayoutController {
                 break;
         }
 
+        keyboardView.setTranslationX(0f);
+        keyboardView.setTranslationY(0f);
         keyboardView.setAlpha(prefConfig.oscKeyboardOpacity / 100f);
+        final int basePad = dip2px(context, 3);
+        ViewCompat.setOnApplyWindowInsetsListener(keyboardView, (v, insets) -> {
+            Insets safe = insets.getInsets(WindowInsetsCompat.Type.displayCutout() | WindowInsetsCompat.Type.systemBars());
+            v.setPadding(basePad + safe.left, basePad, basePad + safe.right, basePad);
+            return insets;
+        });
         frame_layout.addView(keyboardView, params);
+        ViewCompat.requestApplyInsets(keyboardView);
     }
 
     public int dip2px(Context context, float dpValue) {

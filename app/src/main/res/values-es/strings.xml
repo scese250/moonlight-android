@@ -298,6 +298,7 @@
     <string name="soft_kb_paste">Pegar</string>
     <string name="soft_kb_mode_live">Directo</string>
     <string name="soft_kb_mode_draft">Borrador</string>
+    <string name="soft_kb_pan">Subir</string>
     <string name="soft_kb_native">Nativo</string>
     <string name="soft_kb_close">Cerrar</string>
     <string name="soft_kb_enter">Intro</string>

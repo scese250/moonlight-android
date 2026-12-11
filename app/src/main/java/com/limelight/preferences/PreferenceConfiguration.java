@@ -212,7 +212,7 @@ public class PreferenceConfiguration {
     private static final boolean DEFAULT_ENABLE_COMMIT_TEXT = true;
     private static final boolean DEFAULT_ENABLE_SOFT_KEYBOARD_BAR = true;
     private static final boolean DEFAULT_SOFT_KEYBOARD_LIVE_MODE = true;
-    private static final boolean DEFAULT_PAN_SCREEN_ON_KEYBOARD = true;
+    private static final boolean DEFAULT_PAN_SCREEN_ON_KEYBOARD = false;
     private static final boolean DEFAULT_COMPACT_NATIVE_KEYBOARD = false;
     private static final String DEFAULT_ONSCREEN_KEYBOARD_ALIGN_MODE = "center";
     private static final boolean DEFAULT_SHOW_OVERLAY_TOGGLE_BUTTON = false;

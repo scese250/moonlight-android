@@ -733,6 +733,7 @@
     <string name="soft_kb_paste">Paste</string>
     <string name="soft_kb_mode_live">Live</string>
     <string name="soft_kb_mode_draft">Draft</string>
+    <string name="soft_kb_pan">Pan</string>
     <string name="soft_kb_native">Native</string>
     <string name="soft_kb_close">Close</string>
     <string name="soft_kb_enter">Enter</string>

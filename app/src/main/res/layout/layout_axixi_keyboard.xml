@@ -413,9 +413,10 @@
             android:layout_weight="150"
             android:background="@drawable/bg_ax_keyboard_button"
             android:gravity="center"
+            android:maxLines="1"
             android:tag="67"
             android:text="Back"
-            android:textSize="12sp" />
+            android:textSize="11sp" />
     </LinearLayout>
 
     <LinearLayout
@@ -430,9 +431,10 @@
             android:layout_weight="140"
             android:background="@drawable/bg_ax_keyboard_button"
             android:gravity="center"
+            android:maxLines="1"
             android:tag="61"
             android:text="Tab"
-            android:textSize="12sp" />
+            android:textSize="11sp" />
 
         <TextView
             android:layout_width="0dp"
@@ -577,9 +579,10 @@
             android:layout_weight="160"
             android:background="@drawable/bg_ax_keyboard_button"
             android:gravity="center"
+            android:maxLines="1"
             android:tag="115"
             android:text="Caps"
-            android:textSize="12sp" />
+            android:textSize="11sp" />
 
         <TextView
             android:layout_width="0dp"
@@ -697,9 +700,10 @@
             android:layout_weight="160"
             android:background="@drawable/bg_ax_keyboard_button"
             android:gravity="center"
+            android:maxLines="1"
             android:tag="66"
             android:text="Enter"
-            android:textSize="12sp" />
+            android:textSize="11sp" />
     </LinearLayout>
 
     <LinearLayout
@@ -714,9 +718,10 @@
             android:layout_weight="160"
             android:background="@drawable/bg_ax_keyboard_button"
             android:gravity="center"
+            android:maxLines="1"
             android:tag="59"
             android:text="Shift"
-            android:textSize="12sp" />
+            android:textSize="11sp" />
 
         <TextView
             android:layout_width="0dp"
@@ -834,6 +839,7 @@
             android:layout_weight="103"
             android:background="@drawable/bg_ax_keyboard_button"
             android:gravity="center"
+            android:maxLines="2"
             android:tag="hide"
             android:text="@string/virtual_keyboard_hide"
             android:textSize="8sp" />
