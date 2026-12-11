@@ -18,9 +18,11 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowLooper;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
@@ -138,5 +140,54 @@ public class KeyBoardLayoutControllerTranscribeTest {
         assertEquals(2, sentTexts.size());
         assertEquals("Adiós", sentTexts.get(1));
         assertEquals("", controller.getTranscribeBufferForTest().getPreviewText());
+    }
+
+    @Test
+    public void holdingBackspace_continuouslyDeletesPreviewCharacters() {
+        FrameLayout container = new FrameLayout(ctx);
+        prefConfig.geminiApiKey = "AIzaTestKey123";
+        KeyBoardLayoutController controller = new KeyBoardLayoutController(container, ctx, prefConfig);
+        controller.refreshLayout();
+        controller.show();
+
+        View keyboardView = container.getChildAt(0);
+        View backKey = keyboardView.findViewWithTag(String.valueOf(KeyEvent.KEYCODE_DEL));
+        View previewBackBtn = keyboardView.findViewById(R.id.axKeyboardBtnTranscribeBackspace);
+        assertNotNull(backKey);
+        assertNotNull(previewBackBtn);
+
+        controller.getTranscribeBufferForTest().onFinal("Palabra");
+        long t0 = SystemClock.uptimeMillis();
+        MotionEvent down = MotionEvent.obtain(t0, t0, MotionEvent.ACTION_DOWN, 10f, 10f, 0);
+        backKey.dispatchTouchEvent(down);
+        assertEquals("Palabr", controller.getTranscribeBufferForTest().getPreviewText());
+
+        ShadowLooper.idleMainLooper(500, TimeUnit.MILLISECONDS);
+        assertTrue(controller.getTranscribeBufferForTest().getPreviewText().length() <= 4);
+
+        MotionEvent up = MotionEvent.obtain(t0, t0 + 500, MotionEvent.ACTION_UP, 10f, 10f, 0);
+        backKey.dispatchTouchEvent(up);
+        down.recycle();
+        up.recycle();
+
+        int remainingAfterRelease = controller.getTranscribeBufferForTest().getPreviewText().length();
+        ShadowLooper.idleMainLooper(300, TimeUnit.MILLISECONDS);
+        assertEquals(remainingAfterRelease, controller.getTranscribeBufferForTest().getPreviewText().length());
+
+        // Also verify holding the dedicated preview backspace button repeats continuously
+        controller.getTranscribeBufferForTest().clear();
+        controller.getTranscribeBufferForTest().onFinal("HolaMundo");
+        long t1 = SystemClock.uptimeMillis();
+        MotionEvent downBar = MotionEvent.obtain(t1, t1, MotionEvent.ACTION_DOWN, 10f, 10f, 0);
+        previewBackBtn.dispatchTouchEvent(downBar);
+        assertEquals("HolaMund", controller.getTranscribeBufferForTest().getPreviewText());
+
+        ShadowLooper.idleMainLooper(500, TimeUnit.MILLISECONDS);
+        assertTrue(controller.getTranscribeBufferForTest().getPreviewText().length() <= 6);
+
+        MotionEvent upBar = MotionEvent.obtain(t1, t1 + 500, MotionEvent.ACTION_UP, 10f, 10f, 0);
+        previewBackBtn.dispatchTouchEvent(upBar);
+        downBar.recycle();
+        upBar.recycle();
     }
 }

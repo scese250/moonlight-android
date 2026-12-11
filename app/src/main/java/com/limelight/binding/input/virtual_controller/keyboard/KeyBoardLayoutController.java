@@ -421,11 +421,15 @@ public class KeyBoardLayoutController {
                 return true;
             }
             if (TextUtils.equals("ctrl_transcribe_back", tag)) {
-                if (eventAction == MotionEvent.ACTION_DOWN) {
+                if (eventAction == MotionEvent.ACTION_DOWN || eventAction == MotionEvent.ACTION_POINTER_DOWN) {
                     triggerKeyDownHaptic();
                     v.setBackgroundResource(R.drawable.bg_ax_keyboard_button_confirm);
                     handleTranscribeBackspace();
-                } else if (eventAction == MotionEvent.ACTION_UP || eventAction == MotionEvent.ACTION_CANCEL) {
+                    startTranscribeBackspaceRepeat();
+                } else if (eventAction == MotionEvent.ACTION_UP
+                        || eventAction == MotionEvent.ACTION_POINTER_UP
+                        || eventAction == MotionEvent.ACTION_CANCEL) {
+                    cancelKeyRepeat();
                     triggerKeyUpHaptic();
                     v.setBackgroundResource(R.drawable.bg_ax_keyboard_button);
                 }
@@ -474,6 +478,7 @@ public class KeyBoardLayoutController {
                         triggerKeyDownHaptic();
                         v.setBackgroundResource(R.drawable.bg_ax_keyboard_button_confirm);
                         handleTranscribeBackspace();
+                        startTranscribeBackspaceRepeat();
                         return true;
                     }
                     swallowedTranscribeBackDown = false;
@@ -482,6 +487,7 @@ public class KeyBoardLayoutController {
                         || eventAction == MotionEvent.ACTION_CANCEL) {
                     if (swallowedTranscribeBackDown) {
                         swallowedTranscribeBackDown = false;
+                        cancelKeyRepeat();
                         triggerKeyUpHaptic();
                         v.setBackgroundResource(R.drawable.bg_ax_keyboard_button);
                         return true;
@@ -1010,6 +1016,30 @@ public class KeyBoardLayoutController {
         KeyEvent ev = new KeyEvent(action, keyCode);
         ev.setSource(0);
         sendKeyEvent(ev);
+    }
+
+    private void startTranscribeBackspaceRepeat() {
+        cancelKeyRepeat();
+        if (!transcribeBuffer.hasText()) {
+            return;
+        }
+        activeRepeatRunnable = new Runnable() {
+            @Override
+            public void run() {
+                if (!transcribeBuffer.hasText()) {
+                    activeRepeatRunnable = null;
+                    return;
+                }
+                handleTranscribeBackspace();
+                triggerKeyDownHaptic();
+                if (transcribeBuffer.hasText()) {
+                    handler.postDelayed(this, REPEAT_INTERVAL_MS);
+                } else {
+                    activeRepeatRunnable = null;
+                }
+            }
+        };
+        handler.postDelayed(activeRepeatRunnable, REPEAT_INITIAL_DELAY_MS);
     }
 
     private void startKeyRepeatIfEligible(int keyCode) {
