@@ -776,4 +776,8 @@
     <string name="edge_menu_zoom">Zoom / Pan mode</string>
     <string name="edge_menu_hud">Performance HUD</string>
     <string name="edge_menu_save">Save</string>
+    <string name="title_edge_quick_menu_side">Side quick-access bar position</string>
+    <string name="summary_edge_quick_menu_side">Anchor the quick-access handle to the left or right edge of the screen.</string>
+    <string name="title_edge_quick_menu_opacity">Side quick-access handle opacity</string>
+    <string name="summary_edge_quick_menu_opacity">Adjust the transparency of the collapsed edge arrow handle.</string>
 </resources>

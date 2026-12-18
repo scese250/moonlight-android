@@ -199,5 +199,13 @@
         <item>center</item>
         <item>right</item>
     </string-array>
+    <string-array name="edge_quick_menu_side_names">
+        <item>@string/align_left</item>
+        <item>@string/align_right</item>
+    </string-array>
+    <string-array name="edge_quick_menu_side_values" translatable="false">
+        <item>left</item>
+        <item>right</item>
+    </string-array>
 
 </resources>

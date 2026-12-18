@@ -341,4 +341,8 @@
     <string name="edge_menu_zoom">Modo Zoom / Pan</string>
     <string name="edge_menu_hud">HUD de rendimiento</string>
     <string name="edge_menu_save">Guardar</string>
+    <string name="title_edge_quick_menu_side">Lado del acceso rápido lateral</string>
+    <string name="summary_edge_quick_menu_side">Ancla la flecha de acceso rápido al borde izquierdo o derecho de la pantalla.</string>
+    <string name="title_edge_quick_menu_opacity">Opacidad de la flecha lateral</string>
+    <string name="summary_edge_quick_menu_opacity">Ajusta la transparencia de la pestaña contraída en el borde.</string>
 </resources>

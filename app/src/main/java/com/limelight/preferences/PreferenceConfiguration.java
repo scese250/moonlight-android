@@ -146,8 +146,12 @@ public class PreferenceConfiguration {
     public static final String CHECKBOX_EDGE_QUICK_MENU_LOCKED = "checkbox_edge_quick_menu_locked";
     public static final String FLOAT_EDGE_QUICK_MENU_Y_RATIO = "float_edge_quick_menu_y_ratio";
     public static final String STRING_EDGE_QUICK_MENU_ITEMS = "string_edge_quick_menu_items";
+    public static final String STRING_EDGE_QUICK_MENU_SIDE = "list_edge_quick_menu_side";
+    public static final String SEEKBAR_EDGE_QUICK_MENU_OPACITY = "seekbar_edge_quick_menu_opacity";
     public static final String DEFAULT_EDGE_QUICK_MENU_ITEMS =
             "multi_touch,absolute_touch,trackpad_natural,keyboard,voice_bar,enter";
+    public static final String DEFAULT_EDGE_QUICK_MENU_SIDE = "right";
+    public static final int DEFAULT_EDGE_QUICK_MENU_OPACITY = 100;
 
     static final String DEFAULT_RESOLUTION = "1280x720";
     static final String DEFAULT_FPS = "60";
@@ -280,6 +284,8 @@ public class PreferenceConfiguration {
     public boolean edgeQuickMenuLocked = true;
     public float edgeQuickMenuYRatio = 0.5f;
     public String edgeQuickMenuItems = DEFAULT_EDGE_QUICK_MENU_ITEMS;
+    public String edgeQuickMenuSide = DEFAULT_EDGE_QUICK_MENU_SIDE;
+    public int edgeQuickMenuOpacity = DEFAULT_EDGE_QUICK_MENU_OPACITY;
 
     public boolean hasGeminiApiKey() {
         return geminiApiKey != null && !geminiApiKey.trim().isEmpty();
@@ -1027,6 +1033,10 @@ private static int getFramePacingValue(Context context) {
         config.edgeQuickMenuLocked = prefs.getBoolean(CHECKBOX_EDGE_QUICK_MENU_LOCKED, true);
         config.edgeQuickMenuYRatio = Math.max(0f, Math.min(1f, prefs.getFloat(FLOAT_EDGE_QUICK_MENU_Y_RATIO, 0.5f)));
         config.edgeQuickMenuItems = prefs.getString(STRING_EDGE_QUICK_MENU_ITEMS, DEFAULT_EDGE_QUICK_MENU_ITEMS);
+        String rawSide = prefs.getString(STRING_EDGE_QUICK_MENU_SIDE, DEFAULT_EDGE_QUICK_MENU_SIDE);
+        config.edgeQuickMenuSide = "left".equals(rawSide) ? "left" : "right";
+        config.edgeQuickMenuOpacity = Math.max(10, Math.min(100,
+                prefs.getInt(SEEKBAR_EDGE_QUICK_MENU_OPACITY, DEFAULT_EDGE_QUICK_MENU_OPACITY)));
 
         config.enableKeyboardSquare=prefs.getBoolean("checkbox_enable_keyboard_square",false);
 

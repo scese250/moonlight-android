@@ -282,7 +282,7 @@ public class EdgeQuickMenuController {
             applyVisibilityAndItems();
             refreshActiveStates();
             panelView.setVisibility(View.VISIBLE);
-            handleView.setImageResource(R.drawable.ic_edge_chevron_right);
+            updateChevronIcon();
             handler.post(this::clampCurrentVerticalPosition);
         }
     }
@@ -290,8 +290,59 @@ public class EdgeQuickMenuController {
     public void collapse() {
         expanded = false;
         panelView.setVisibility(View.GONE);
-        handleView.setImageResource(R.drawable.ic_edge_chevron_left);
+        updateChevronIcon();
         handler.post(this::applySavedVerticalPosition);
+    }
+
+    private boolean isLeftSide() {
+        return "left".equals(prefConfig.edgeQuickMenuSide);
+    }
+
+    private int getHorizontalGravity() {
+        return isLeftSide() ? Gravity.START : Gravity.END;
+    }
+
+    private void updateChevronIcon() {
+        boolean left = isLeftSide();
+        if (left) {
+            handleView.setImageResource(expanded ? R.drawable.ic_edge_chevron_left : R.drawable.ic_edge_chevron_right);
+        } else {
+            handleView.setImageResource(expanded ? R.drawable.ic_edge_chevron_right : R.drawable.ic_edge_chevron_left);
+        }
+    }
+
+    private void applySideAndOpacity() {
+        boolean left = isLeftSide();
+        int desiredFirstId = left ? handleView.getId() : panelView.getId();
+        if (rootView.getChildCount() >= 2 && rootView.getChildAt(0).getId() != desiredFirstId) {
+            rootView.removeAllViews();
+            if (left) {
+                rootView.addView(handleView);
+                rootView.addView(panelView);
+            } else {
+                rootView.addView(panelView);
+                rootView.addView(handleView);
+            }
+        }
+
+        if (panelView.getLayoutParams() instanceof LinearLayout.LayoutParams) {
+            LinearLayout.LayoutParams panelLp = (LinearLayout.LayoutParams) panelView.getLayoutParams();
+            int gapPx = Math.round(6 * context.getResources().getDisplayMetrics().density);
+            panelLp.setMarginStart(left ? gapPx : 0);
+            panelLp.setMarginEnd(left ? 0 : gapPx);
+            panelView.setLayoutParams(panelLp);
+        }
+
+        handleView.setBackgroundResource(left ? R.drawable.bg_edge_menu_handle_left : R.drawable.bg_edge_menu_handle);
+        float alpha = Math.max(0.1f, Math.min(1f, prefConfig.edgeQuickMenuOpacity / 100f));
+        handleView.setAlpha(alpha);
+        updateChevronIcon();
+
+        FrameLayout.LayoutParams rootLp = getRootLayoutParams();
+        if (rootLp != null) {
+            rootLp.gravity = Gravity.TOP | getHorizontalGravity();
+            rootView.setLayoutParams(rootLp);
+        }
     }
 
     public void refreshActiveStates() {
@@ -312,6 +363,7 @@ public class EdgeQuickMenuController {
 
     public void applyVisibilityAndItems() {
         rootView.setVisibility(prefConfig.showEdgeQuickMenu ? View.VISIBLE : View.GONE);
+        applySideAndOpacity();
         Set<String> enabled = parseEnabledItems(prefConfig.edgeQuickMenuItems);
         btnMultiTouch.setVisibility(enabled.contains(ITEM_MULTI_TOUCH) ? View.VISIBLE : View.GONE);
         btnAbsoluteTouch.setVisibility(enabled.contains(ITEM_ABSOLUTE_TOUCH) ? View.VISIBLE : View.GONE);
@@ -393,7 +445,7 @@ public class EdgeQuickMenuController {
         }
         int maxTop = Math.max(0, parentH - viewH);
         int desiredTop = Math.round(maxTop * Math.max(0f, Math.min(1f, prefConfig.edgeQuickMenuYRatio)));
-        lp.gravity = Gravity.TOP | Gravity.END;
+        lp.gravity = Gravity.TOP | getHorizontalGravity();
         lp.topMargin = Math.max(0, Math.min(desiredTop, maxTop));
         rootView.setLayoutParams(lp);
     }
@@ -406,7 +458,7 @@ public class EdgeQuickMenuController {
             return;
         }
         int maxTop = Math.max(0, parentH - viewH);
-        lp.gravity = Gravity.TOP | Gravity.END;
+        lp.gravity = Gravity.TOP | getHorizontalGravity();
         lp.topMargin = Math.max(0, Math.min(lp.topMargin, maxTop));
         rootView.setLayoutParams(lp);
     }
@@ -420,8 +472,9 @@ public class EdgeQuickMenuController {
         }
         int maxTop = Math.max(0, parentH - viewH);
         int clampedTop = Math.max(0, Math.min(desiredTop, maxTop));
-        if (lp.gravity != (Gravity.TOP | Gravity.END) || lp.topMargin != clampedTop) {
-            lp.gravity = Gravity.TOP | Gravity.END;
+        int desiredGravity = Gravity.TOP | getHorizontalGravity();
+        if (lp.gravity != desiredGravity || lp.topMargin != clampedTop) {
+            lp.gravity = desiredGravity;
             lp.topMargin = clampedTop;
             rootView.setLayoutParams(lp);
         }

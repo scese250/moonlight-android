@@ -639,6 +639,25 @@
             android:summary="@string/summary_gemini_api_key"
             android:title="@string/title_gemini_api_key"
             app:iconSpaceReserved="false" />
+        <ListPreference
+            android:defaultValue="right"
+            android:entries="@array/edge_quick_menu_side_names"
+            android:entryValues="@array/edge_quick_menu_side_values"
+            android:key="list_edge_quick_menu_side"
+            android:summary="@string/summary_edge_quick_menu_side"
+            android:title="@string/title_edge_quick_menu_side"
+            app:iconSpaceReserved="false" />
+        <com.limelight.preferences.SeekBarPreference
+            android:defaultValue="100"
+            android:dialogMessage="@string/summary_edge_quick_menu_opacity"
+            android:key="seekbar_edge_quick_menu_opacity"
+            android:max="100"
+            android:summary="@string/summary_edge_quick_menu_opacity"
+            android:text="%"
+            android:title="@string/title_edge_quick_menu_opacity"
+            app:iconSpaceReserved="false"
+            seekbar:min="10"
+            seekbar:step="5" />
         <CheckBoxPreference
             android:defaultValue="false"
             android:key="checkbox_disable_warnings"

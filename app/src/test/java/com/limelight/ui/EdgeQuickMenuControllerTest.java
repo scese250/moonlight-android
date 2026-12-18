@@ -2,10 +2,12 @@ package com.limelight.ui;
 
 import android.content.Context;
 import android.os.SystemClock;
+import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.MotionEvent;
 import android.view.View;
 import android.widget.FrameLayout;
+import android.widget.LinearLayout;
 
 import androidx.test.core.app.ApplicationProvider;
 
@@ -192,5 +194,31 @@ public class EdgeQuickMenuControllerTest {
         int movedTop = ((FrameLayout.LayoutParams) root.getLayoutParams()).topMargin;
         assertTrue(movedTop < initialTop - 100);
         assertTrue(movedTop >= 0);
+    }
+
+    @Test
+    public void sideAndOpacitySettings_anchorLeftAndAdjustHandleAlpha() {
+        prefConfig.edgeQuickMenuSide = "left";
+        prefConfig.edgeQuickMenuOpacity = 45;
+
+        EdgeQuickMenuController controller = createController();
+        LinearLayout root = parent.findViewById(R.id.edgeQuickMenuRoot);
+        View handle = parent.findViewById(R.id.edgeQuickMenuHandle);
+
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) root.getLayoutParams();
+        assertEquals(Gravity.TOP | Gravity.START, lp.gravity);
+        assertEquals(R.id.edgeQuickMenuHandle, root.getChildAt(0).getId());
+        assertEquals(R.id.edgeQuickMenuPanel, root.getChildAt(1).getId());
+        assertEquals(0.45f, handle.getAlpha(), 0.01f);
+
+        prefConfig.edgeQuickMenuSide = "right";
+        prefConfig.edgeQuickMenuOpacity = 80;
+        controller.applyVisibilityAndItems();
+
+        FrameLayout.LayoutParams lpRight = (FrameLayout.LayoutParams) root.getLayoutParams();
+        assertEquals(Gravity.TOP | Gravity.END, lpRight.gravity);
+        assertEquals(R.id.edgeQuickMenuPanel, root.getChildAt(0).getId());
+        assertEquals(R.id.edgeQuickMenuHandle, root.getChildAt(1).getId());
+        assertEquals(0.80f, handle.getAlpha(), 0.01f);
     }
 }
