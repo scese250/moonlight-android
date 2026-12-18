@@ -14,8 +14,8 @@
         android:layout_height="wrap_content"
         android:layout_marginEnd="6dp"
         android:background="@drawable/bg_edge_menu_panel"
-        android:gravity="center_horizontal"
-        android:orientation="vertical"
+        android:gravity="top"
+        android:orientation="horizontal"
         android:padding="6dp"
         android:visibility="gone">
 

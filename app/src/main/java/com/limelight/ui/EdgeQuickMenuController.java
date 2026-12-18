@@ -11,6 +11,7 @@ import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
+import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.ImageView;
@@ -23,8 +24,10 @@ import com.limelight.R;
 import com.limelight.preferences.PreferenceConfiguration;
 import com.limelight.profiles.ProfilesManager;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Set;
 
 /**
@@ -67,6 +70,7 @@ public class EdgeQuickMenuController {
     };
 
     private static final long LONG_PRESS_DRAG_MS = 280;
+    private static final int MAX_ROWS_PER_COLUMN_CAP = 5;
 
     public interface Callbacks {
         void onSelectMouseMode(int mode);
@@ -283,7 +287,8 @@ public class EdgeQuickMenuController {
             refreshActiveStates();
             panelView.setVisibility(View.VISIBLE);
             updateChevronIcon();
-            handler.post(this::clampCurrentVerticalPosition);
+            applyCenteredOrClampedPosition();
+            handler.post(this::applyCenteredOrClampedPosition);
         }
     }
 
@@ -291,7 +296,12 @@ public class EdgeQuickMenuController {
         expanded = false;
         panelView.setVisibility(View.GONE);
         updateChevronIcon();
+        applySavedVerticalPosition();
         handler.post(this::applySavedVerticalPosition);
+    }
+
+    int getColumnCount() {
+        return panelView.getChildCount();
     }
 
     private boolean isLeftSide() {
@@ -376,6 +386,84 @@ public class EdgeQuickMenuController {
         btnEnter.setVisibility(enabled.contains(ITEM_ENTER) ? View.VISIBLE : View.GONE);
         btnZoom.setVisibility(enabled.contains(ITEM_ZOOM) ? View.VISIBLE : View.GONE);
         btnHud.setVisibility(enabled.contains(ITEM_HUD) ? View.VISIBLE : View.GONE);
+        rebuildPanelColumns();
+    }
+
+    private void rebuildPanelColumns() {
+        List<ImageButton> visibleItems = new ArrayList<>();
+        ImageButton[] ordered = {
+                btnMultiTouch,
+                btnAbsoluteTouch,
+                btnTrackpadNatural,
+                btnTrackpadGaming,
+                btnKeyboard,
+                btnVoiceBar,
+                btnEnter,
+                btnZoom,
+                btnHud,
+                btnLock,
+                btnCustomize
+        };
+        for (ImageButton btn : ordered) {
+            if (btn.getVisibility() == View.VISIBLE) {
+                visibleItems.add(btn);
+            }
+            if (btn.getParent() instanceof ViewGroup) {
+                ((ViewGroup) btn.getParent()).removeView(btn);
+            }
+        }
+
+        panelView.removeAllViews();
+        panelView.setOrientation(LinearLayout.HORIZONTAL);
+
+        int densityPx = Math.max(1, Math.round(context.getResources().getDisplayMetrics().density));
+        int btnSizePx = 36 * densityPx;
+        int gapPx = 4 * densityPx;
+        int verticalPadPx = 12 * densityPx;
+        int safeMarginPx = 16 * densityPx;
+        int parentH = parentLayout.getHeight() > 0
+                ? parentLayout.getHeight()
+                : context.getResources().getDisplayMetrics().heightPixels;
+
+        int maxRows = computeMaxRowsPerColumn(parentH, btnSizePx, gapPx, verticalPadPx + safeMarginPx);
+        int totalItems = visibleItems.size();
+        if (totalItems == 0) {
+            return;
+        }
+        int numCols = (totalItems + maxRows - 1) / maxRows;
+        int rowsPerCol = (totalItems + numCols - 1) / numCols;
+
+        for (int col = 0; col < numCols; col++) {
+            LinearLayout column = new LinearLayout(context);
+            column.setOrientation(LinearLayout.VERTICAL);
+            column.setGravity(Gravity.CENTER_HORIZONTAL);
+            LinearLayout.LayoutParams colLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+            );
+            if (col < numCols - 1) {
+                colLp.setMarginEnd(gapPx);
+            }
+            column.setLayoutParams(colLp);
+
+            int start = col * rowsPerCol;
+            int end = Math.min(totalItems, start + rowsPerCol);
+            for (int i = start; i < end; i++) {
+                ImageButton btn = visibleItems.get(i);
+                LinearLayout.LayoutParams btnLp = new LinearLayout.LayoutParams(btnSizePx, btnSizePx);
+                btnLp.bottomMargin = (i < end - 1) ? gapPx : 0;
+                btn.setLayoutParams(btnLp);
+                column.addView(btn);
+            }
+            panelView.addView(column);
+        }
+    }
+
+    static int computeMaxRowsPerColumn(int parentHeightPx, int itemSizePx, int gapPx, int reservedHeightPx) {
+        int available = Math.max(itemSizePx, parentHeightPx - reservedHeightPx);
+        int step = Math.max(1, itemSizePx + gapPx);
+        int fitRows = Math.max(1, (available + gapPx) / step);
+        return Math.min(MAX_ROWS_PER_COLUMN_CAP, fitRows);
     }
 
     private void toggleLocked() {
@@ -419,7 +507,8 @@ public class EdgeQuickMenuController {
                     ));
                     applyVisibilityAndItems();
                     refreshActiveStates();
-                    handler.post(this::clampCurrentVerticalPosition);
+                    applyCenteredOrClampedPosition();
+                    handler.post(this::applyCenteredOrClampedPosition);
                 })
                 .setNegativeButton(android.R.string.cancel, null)
                 .show();
@@ -437,8 +526,12 @@ public class EdgeQuickMenuController {
     }
 
     private void applySavedVerticalPosition() {
+        if (expanded) {
+            applyCenteredOrClampedPosition();
+            return;
+        }
         int parentH = parentLayout.getHeight();
-        int viewH = rootView.getHeight();
+        int viewH = handleView.getHeight() > 0 ? handleView.getHeight() : rootView.getHeight();
         FrameLayout.LayoutParams lp = getRootLayoutParams();
         if (lp == null || parentH <= 0 || viewH <= 0) {
             return;
@@ -450,17 +543,34 @@ public class EdgeQuickMenuController {
         rootView.setLayoutParams(lp);
     }
 
-    private void clampCurrentVerticalPosition() {
+    private void applyCenteredOrClampedPosition() {
         int parentH = parentLayout.getHeight();
-        int viewH = rootView.getHeight();
         FrameLayout.LayoutParams lp = getRootLayoutParams();
-        if (lp == null || parentH <= 0 || viewH <= 0) {
+        if (lp == null || parentH <= 0) {
             return;
         }
-        int maxTop = Math.max(0, parentH - viewH);
+        int handleH = handleView.getHeight() > 0
+                ? handleView.getHeight()
+                : Math.round(52 * context.getResources().getDisplayMetrics().density);
+        int rootH = measureExpandedRootHeight();
+        int clampedHandleTop = Math.round(Math.max(0, parentH - handleH) * Math.max(0f, Math.min(1f, prefConfig.edgeQuickMenuYRatio)));
+        int desiredCenterY = clampedHandleTop + (handleH / 2);
+        int maxRootTop = Math.max(0, parentH - rootH);
+        int desiredRootTop = Math.max(0, Math.min(desiredCenterY - (rootH / 2), maxRootTop));
+
         lp.gravity = Gravity.TOP | getHorizontalGravity();
-        lp.topMargin = Math.max(0, Math.min(lp.topMargin, maxTop));
+        lp.topMargin = desiredRootTop;
         rootView.setLayoutParams(lp);
+    }
+
+    private int measureExpandedRootHeight() {
+        int parentW = parentLayout.getWidth() > 0
+                ? parentLayout.getWidth()
+                : context.getResources().getDisplayMetrics().widthPixels;
+        int wSpec = View.MeasureSpec.makeMeasureSpec(parentW, View.MeasureSpec.AT_MOST);
+        int hSpec = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED);
+        rootView.measure(wSpec, hSpec);
+        return Math.max(rootView.getMeasuredHeight(), handleView.getHeight());
     }
 
     private void moveVerticallyTo(int desiredTop) {

@@ -114,8 +114,8 @@ public class EdgeQuickMenuControllerTest {
 
     @Test
     public void voiceBarShortcut_hiddenWithoutApiKey_andVisibleWithApiKey() {
-        EdgeQuickMenuController controller = createController();
         View voiceBtn = parent.findViewById(R.id.edgeBtnVoiceBar);
+        EdgeQuickMenuController controller = createController();
         assertEquals(View.GONE, voiceBtn.getVisibility());
 
         prefConfig.geminiApiKey = "AIzaTestKey123";
@@ -173,6 +173,12 @@ public class EdgeQuickMenuControllerTest {
         d0.recycle();
         m0.recycle();
         u0.recycle();
+        assertEquals(0.5f, prefConfig.edgeQuickMenuYRatio, 0.01f);
+        // Close panel if tap expanded it, and verify topMargin returned to initialTop
+        if (controller.isExpanded()) {
+            controller.collapse();
+        }
+        ShadowLooper.idleMainLooper();
         assertEquals(initialTop, ((FrameLayout.LayoutParams) root.getLayoutParams()).topMargin);
 
         // Unlock: long press drag moves handle vertically
@@ -220,5 +226,34 @@ public class EdgeQuickMenuControllerTest {
         assertEquals(R.id.edgeQuickMenuPanel, root.getChildAt(0).getId());
         assertEquals(R.id.edgeQuickMenuHandle, root.getChildAt(1).getId());
         assertEquals(0.80f, handle.getAlpha(), 0.01f);
+    }
+
+    @Test
+    public void expandingManyShortcuts_wrapsIntoMultipleColumns_andKeepsHandleCenteredOnScreen() {
+        prefConfig.edgeQuickMenuItems =
+                "multi_touch,absolute_touch,trackpad_natural,trackpad_gaming,keyboard,voice_bar,enter,zoom,hud";
+        prefConfig.geminiApiKey = "AIzaTestKey123";
+        prefConfig.edgeQuickMenuYRatio = 0.5f;
+
+        EdgeQuickMenuController controller = createController();
+        View root = parent.findViewById(R.id.edgeQuickMenuRoot);
+        View handle = parent.findViewById(R.id.edgeQuickMenuHandle);
+        layoutContainer(parent, 1920, 1080);
+        ShadowLooper.idleMainLooper();
+        layoutContainer(parent, 1920, 1080);
+
+        int collapsedCenterY = ((FrameLayout.LayoutParams) root.getLayoutParams()).topMargin + (handle.getHeight() / 2);
+
+        controller.toggleExpanded();
+        ShadowLooper.idleMainLooper();
+        layoutContainer(parent, 1920, 1080);
+
+        assertTrue(controller.getColumnCount() >= 2);
+        FrameLayout.LayoutParams expandedLp = (FrameLayout.LayoutParams) root.getLayoutParams();
+        assertTrue(expandedLp.topMargin >= 0);
+        assertTrue(expandedLp.topMargin + root.getHeight() <= parent.getHeight());
+
+        int expandedCenterY = expandedLp.topMargin + (root.getHeight() / 2);
+        assertTrue(Math.abs(expandedCenterY - collapsedCenterY) <= 4);
     }
 }
