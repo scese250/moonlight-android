@@ -777,6 +777,36 @@ public class KeyBoardLayoutController {
         releaseOneShotModifiers();
     }
 
+    public boolean isTranscribeBarOnlyVisible() {
+        return shown && keysCollapsed && (transcribeActive || transcribeConnecting || transcribeBuffer.hasText());
+    }
+
+    public void openTranscribeBarOnly() {
+        updateTranscribeControlsVisibility();
+        keysCollapsed = true;
+        updateCollapseUi();
+        show();
+        adjustKeyboardHeightForCollapsedState(true);
+        if (!transcribeActive && !transcribeConnecting && prefConfig != null && prefConfig.hasGeminiApiKey()) {
+            toggleTranscribeLive();
+        }
+        updateTranscribeBarUi();
+        adjustKeyboardHeightForCollapsedState(true);
+    }
+
+    public void sendEnterOrInjectTranscribe() {
+        if (transcribeBuffer.hasText()) {
+            injectTranscribeText();
+            return;
+        }
+        KeyEvent down = new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER);
+        down.setSource(0);
+        sendKeyEvent(down);
+        KeyEvent up = new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER);
+        up.setSource(0);
+        sendKeyEvent(up);
+    }
+
     private void sendUtf8TextChunked(String text) {
         TextSender sender = textSenderOverride != null ? textSenderOverride : chunk -> {
             if (Game.instance != null && Game.instance.connected && Game.instance.conn != null) {

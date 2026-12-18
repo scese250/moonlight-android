@@ -40,6 +40,7 @@ import com.limelight.nvstream.jni.MoonBridge;
 import com.limelight.preferences.GlPreferences;
 import com.limelight.preferences.PreferenceConfiguration;
 import com.limelight.profiles.ProfilesManager;
+import com.limelight.ui.EdgeQuickMenuController;
 import com.limelight.ui.ExternalControllerView;
 import com.limelight.ui.GameGestures;
 import com.limelight.ui.SoftKeyboardOverlay;
@@ -306,6 +307,8 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     public boolean allowChangeMouseMode = true;
     private boolean onExternelDisplay = false;
     private ImageButton floatingMenuButton;
+    private EdgeQuickMenuController edgeQuickMenuController;
+    private int currentMouseMode = 0;
     private ImageButton overlayToggleButton;
     private float floatingButtonDX, floatingButtonDY;
     private boolean isButtonMoving = false;
@@ -893,6 +896,8 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         floatingMenuButton = findViewById(R.id.floatingMenuButton);
         updateFloatingButtonVisibility(prefConfig.enableBackMenu && prefConfig.enableFloatingButton);
         initFloatingButton();
+
+        initEdgeQuickMenu();
 
         overlayToggleButton = findViewById(R.id.overlayToggleZoomButton);
         setupOverlayToggleButton();
@@ -4314,6 +4319,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     }
 
     private void applyMouseMode(int mode) {
+        currentMouseMode = mode;
         switch (mode) {
             case 0: // Multi-touch
                 prefConfig.enableMultiTouchScreen = true;
@@ -4353,6 +4359,114 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         // Always exit zoom mode if mouse mode has changed
         isPanZoomMode = false;
         updateZoomButtonAppearance();
+        if (edgeQuickMenuController != null) {
+            edgeQuickMenuController.refreshActiveStates();
+        }
+    }
+
+    private void initEdgeQuickMenu() {
+        if (!(rootView instanceof FrameLayout)) {
+            return;
+        }
+        edgeQuickMenuController = new EdgeQuickMenuController(
+                this,
+                (FrameLayout) rootView,
+                prefConfig,
+                new EdgeQuickMenuController.Callbacks() {
+                    @Override
+                    public void onSelectMouseMode(int mode) {
+                        if (!allowChangeMouseMode) {
+                            return;
+                        }
+                        applyMouseMode(mode);
+                        if (prefConfig.rememberMouseMode) {
+                            ProfilesManager.getInstance().getOverlayingSharedPreferences(Game.this)
+                                    .edit()
+                                    .putString("mouse_mode_list", String.valueOf(mode))
+                                    .apply();
+                        }
+                    }
+
+                    @Override
+                    public int getCurrentMouseMode() {
+                        return currentMouseMode;
+                    }
+
+                    @Override
+                    public void onToggleNativeKeyboard() {
+                        toggleFullKeyboard();
+                    }
+
+                    @Override
+                    public void onToggleVoiceBar() {
+                        toggleVoiceTranscribeBarOnly();
+                    }
+
+                    @Override
+                    public void onSendEnterOrInject() {
+                        sendEnterOrInjectTranscribe();
+                    }
+
+                    @Override
+                    public void onToggleZoomMode() {
+                        toggleZoomMode();
+                    }
+
+                    @Override
+                    public boolean isZoomModeEnabled() {
+                        return Game.this.isZoomModeEnabled();
+                    }
+
+                    @Override
+                    public void onToggleHud() {
+                        toggleHUD();
+                    }
+
+                    @Override
+                    public boolean isHudEnabled() {
+                        return prefConfig.enablePerfOverlay;
+                    }
+                }
+        );
+    }
+
+    public boolean isEdgeQuickMenuVisible() {
+        return edgeQuickMenuController != null && edgeQuickMenuController.isVisible();
+    }
+
+    public void toggleEdgeQuickMenuVisibility() {
+        boolean show = !isEdgeQuickMenuVisible();
+        prefConfig.showEdgeQuickMenu = show;
+        ProfilesManager.getInstance().getOverlayingSharedPreferences(this)
+                .edit()
+                .putBoolean(PreferenceConfiguration.CHECKBOX_SHOW_EDGE_QUICK_MENU, show)
+                .apply();
+        if (edgeQuickMenuController != null) {
+            edgeQuickMenuController.setVisible(show);
+        }
+    }
+
+    public void toggleVoiceTranscribeBarOnly() {
+        if (isOnExternalDisplay()) {
+            return;
+        }
+        hideSoftKeyboard();
+        if (keyBoardLayoutController == null) {
+            initkeyBoardLayoutController();
+        }
+        if (keyBoardLayoutController.isTranscribeBarOnlyVisible()) {
+            keyBoardLayoutController.hide();
+        } else {
+            keyBoardLayoutController.openTranscribeBarOnly();
+        }
+    }
+
+    public void sendEnterOrInjectTranscribe() {
+        if (keyBoardLayoutController != null) {
+            keyBoardLayoutController.sendEnterOrInjectTranscribe();
+        } else {
+            sendKeys(new short[]{KeyboardTranslator.VK_RETURN});
+        }
     }
 
     public void toggleHUD() {

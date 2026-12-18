@@ -1,0 +1,159 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/edgeQuickMenuRoot"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:elevation="9998dp"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:visibility="gone">
+
+    <LinearLayout
+        android:id="@+id/edgeQuickMenuPanel"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginEnd="6dp"
+        android:background="@drawable/bg_edge_menu_panel"
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
+        android:padding="6dp"
+        android:visibility="gone">
+
+        <ImageButton
+            android:id="@+id/edgeBtnMultiTouch"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_marginBottom="4dp"
+            android:background="@drawable/bg_edge_menu_item"
+            android:contentDescription="@string/edge_menu_multi_touch"
+            android:padding="8dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_mouse_multi_touch" />
+
+        <ImageButton
+            android:id="@+id/edgeBtnAbsoluteTouch"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_marginBottom="4dp"
+            android:background="@drawable/bg_edge_menu_item"
+            android:contentDescription="@string/edge_menu_absolute_touch"
+            android:padding="8dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_mouse_absolute" />
+
+        <ImageButton
+            android:id="@+id/edgeBtnTrackpadNatural"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_marginBottom="4dp"
+            android:background="@drawable/bg_edge_menu_item"
+            android:contentDescription="@string/edge_menu_trackpad_natural"
+            android:padding="8dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_mouse_trackpad" />
+
+        <ImageButton
+            android:id="@+id/edgeBtnTrackpadGaming"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_marginBottom="4dp"
+            android:background="@drawable/bg_edge_menu_item"
+            android:contentDescription="@string/edge_menu_trackpad_gaming"
+            android:padding="8dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_mouse_gaming" />
+
+        <ImageButton
+            android:id="@+id/edgeBtnKeyboard"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_marginBottom="4dp"
+            android:background="@drawable/bg_edge_menu_item"
+            android:contentDescription="@string/edge_menu_keyboard"
+            android:padding="8dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_fullscreen_keyboard" />
+
+        <ImageButton
+            android:id="@+id/edgeBtnVoiceBar"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_marginBottom="4dp"
+            android:background="@drawable/bg_edge_menu_item"
+            android:contentDescription="@string/edge_menu_voice_bar"
+            android:padding="8dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_transcribe_live" />
+
+        <ImageButton
+            android:id="@+id/edgeBtnEnter"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_marginBottom="4dp"
+            android:background="@drawable/bg_edge_menu_item"
+            android:contentDescription="@string/edge_menu_enter"
+            android:padding="8dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_key_enter" />
+
+        <ImageButton
+            android:id="@+id/edgeBtnZoom"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_marginBottom="4dp"
+            android:background="@drawable/bg_edge_menu_item"
+            android:contentDescription="@string/edge_menu_zoom"
+            android:padding="8dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_zoom_toggle" />
+
+        <ImageButton
+            android:id="@+id/edgeBtnHud"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_marginBottom="4dp"
+            android:background="@drawable/bg_edge_menu_item"
+            android:contentDescription="@string/edge_menu_hud"
+            android:padding="8dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_computer" />
+
+        <View
+            android:layout_width="24dp"
+            android:layout_height="1dp"
+            android:layout_marginTop="2dp"
+            android:layout_marginBottom="6dp"
+            android:background="#33FFFFFF" />
+
+        <ImageButton
+            android:id="@+id/edgeBtnLock"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_marginBottom="4dp"
+            android:background="@drawable/bg_edge_menu_item"
+            android:contentDescription="@string/edge_menu_locked"
+            android:padding="8dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_lock" />
+
+        <ImageButton
+            android:id="@+id/edgeBtnCustomize"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:background="@drawable/bg_edge_menu_item"
+            android:contentDescription="@string/edge_menu_customize"
+            android:padding="8dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_settings" />
+    </LinearLayout>
+
+    <ImageView
+        android:id="@+id/edgeQuickMenuHandle"
+        android:layout_width="20dp"
+        android:layout_height="52dp"
+        android:background="@drawable/bg_edge_menu_handle"
+        android:contentDescription="@string/edge_menu_handle_desc"
+        android:padding="3dp"
+        android:scaleType="centerInside"
+        android:src="@drawable/ic_edge_chevron_left" />
+</LinearLayout>

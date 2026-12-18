@@ -325,4 +325,20 @@
     <string name="transcribe_live_show_kb">Teclado</string>
     <string name="transcribe_live_mic_permission_denied">Se requiere permiso de micrófono para usar Transcribe Live.</string>
     <string name="transcribe_live_error">Error en Transcribe Live: %1$s</string>
+    <string name="game_menu_show_edge_quick_menu">Mostrar acceso rápido lateral</string>
+    <string name="game_menu_hide_edge_quick_menu">Ocultar acceso rápido lateral</string>
+    <string name="edge_menu_handle_desc">Menú de acceso rápido</string>
+    <string name="edge_menu_multi_touch">Multi-touch</string>
+    <string name="edge_menu_absolute_touch">Toque absoluto</string>
+    <string name="edge_menu_trackpad_natural">Trackpad (Natural)</string>
+    <string name="edge_menu_trackpad_gaming">Trackpad (Gaming)</string>
+    <string name="edge_menu_keyboard">Teclado nativo</string>
+    <string name="edge_menu_voice_bar">Barra de voz</string>
+    <string name="edge_menu_enter">Enter</string>
+    <string name="edge_menu_locked">Botón lateral bloqueado</string>
+    <string name="edge_menu_unlocked">Botón lateral desbloqueado (mantén pulsada la flecha para mover)</string>
+    <string name="edge_menu_customize">Personalizar accesos directos</string>
+    <string name="edge_menu_zoom">Modo Zoom / Pan</string>
+    <string name="edge_menu_hud">HUD de rendimiento</string>
+    <string name="edge_menu_save">Guardar</string>
 </resources>

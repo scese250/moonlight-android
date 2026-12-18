@@ -118,4 +118,6 @@
 
     <include layout="@layout/layout_soft_keyboard_overlay" />
 
+    <include layout="@layout/layout_edge_quick_menu" />
+
 </merge>

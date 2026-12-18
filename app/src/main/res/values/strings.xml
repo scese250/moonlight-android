@@ -760,4 +760,20 @@
     <string name="transcribe_live_show_kb">Show KB</string>
     <string name="transcribe_live_mic_permission_denied">Microphone permission is required for Transcribe Live.</string>
     <string name="transcribe_live_error">Transcribe Live error: %1$s</string>
+    <string name="game_menu_show_edge_quick_menu">Show side quick-access bar</string>
+    <string name="game_menu_hide_edge_quick_menu">Hide side quick-access bar</string>
+    <string name="edge_menu_handle_desc">Quick-access menu</string>
+    <string name="edge_menu_multi_touch">Multi-touch</string>
+    <string name="edge_menu_absolute_touch">Absolute touch</string>
+    <string name="edge_menu_trackpad_natural">Trackpad (Natural)</string>
+    <string name="edge_menu_trackpad_gaming">Trackpad (Gaming)</string>
+    <string name="edge_menu_keyboard">Native keyboard</string>
+    <string name="edge_menu_voice_bar">Voice dictation bar</string>
+    <string name="edge_menu_enter">Enter</string>
+    <string name="edge_menu_locked">Side bar locked</string>
+    <string name="edge_menu_unlocked">Side bar unlocked (hold arrow to drag)</string>
+    <string name="edge_menu_customize">Customize shortcuts</string>
+    <string name="edge_menu_zoom">Zoom / Pan mode</string>
+    <string name="edge_menu_hud">Performance HUD</string>
+    <string name="edge_menu_save">Save</string>
 </resources>
