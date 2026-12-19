@@ -106,6 +106,7 @@ public class EdgeQuickMenuController {
     private final ImageButton btnHud;
     private final ImageButton btnLock;
     private final ImageButton btnCustomize;
+    private Toast activeToast;
 
     private boolean expanded = false;
     private boolean dragging = false;
@@ -222,38 +223,64 @@ public class EdgeQuickMenuController {
         btnMultiTouch.setOnClickListener(v -> {
             callbacks.onSelectMouseMode(0);
             refreshActiveStates();
+            showSelectionToast(R.string.edge_menu_multi_touch);
+            collapse();
         });
         btnAbsoluteTouch.setOnClickListener(v -> {
             callbacks.onSelectMouseMode(1);
             refreshActiveStates();
+            showSelectionToast(R.string.edge_menu_absolute_touch);
+            collapse();
         });
         btnTrackpadNatural.setOnClickListener(v -> {
             callbacks.onSelectMouseMode(2);
             refreshActiveStates();
+            showSelectionToast(R.string.edge_menu_trackpad_natural);
+            collapse();
         });
         btnTrackpadGaming.setOnClickListener(v -> {
             callbacks.onSelectMouseMode(3);
             refreshActiveStates();
+            showSelectionToast(R.string.edge_menu_trackpad_gaming);
+            collapse();
         });
         btnKeyboard.setOnClickListener(v -> {
             collapse();
+            showSelectionToast(R.string.edge_menu_keyboard);
             callbacks.onToggleNativeKeyboard();
         });
         btnVoiceBar.setOnClickListener(v -> {
             collapse();
+            showSelectionToast(R.string.edge_menu_voice_bar);
             callbacks.onToggleVoiceBar();
         });
-        btnEnter.setOnClickListener(v -> callbacks.onSendEnterOrInject());
+        btnEnter.setOnClickListener(v -> {
+            callbacks.onSendEnterOrInject();
+            showSelectionToast(R.string.edge_menu_enter);
+            collapse();
+        });
         btnZoom.setOnClickListener(v -> {
             callbacks.onToggleZoomMode();
             refreshActiveStates();
+            showSelectionToast(R.string.edge_menu_zoom);
+            collapse();
         });
         btnHud.setOnClickListener(v -> {
             callbacks.onToggleHud();
             refreshActiveStates();
+            showSelectionToast(R.string.edge_menu_hud);
+            collapse();
         });
         btnLock.setOnClickListener(v -> toggleLocked());
         btnCustomize.setOnClickListener(v -> showCustomizeDialog());
+    }
+
+    private void showSelectionToast(int labelResId) {
+        if (activeToast != null) {
+            activeToast.cancel();
+        }
+        activeToast = Toast.makeText(context, labelResId, Toast.LENGTH_SHORT);
+        activeToast.show();
     }
 
     public boolean isVisible() {

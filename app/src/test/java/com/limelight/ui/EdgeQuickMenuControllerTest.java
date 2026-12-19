@@ -20,6 +20,7 @@ import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowLooper;
+import org.robolectric.shadows.ShadowToast;
 
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
@@ -146,6 +147,9 @@ public class EdgeQuickMenuControllerTest {
 
         absBtn.performClick();
         assertEquals(1, mouseMode.get());
+        assertFalse(controller.isExpanded());
+        assertEquals(View.GONE, panel.getVisibility());
+        assertEquals(ctx.getString(R.string.edge_menu_absolute_touch), ShadowToast.getTextOfLatestToast());
     }
 
     @Test
