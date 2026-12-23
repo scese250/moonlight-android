@@ -207,7 +207,16 @@ public class KeyBoardLayoutController {
 
     private final ModifierStateTracker modifierTracker = new ModifierStateTracker();
     private final Map<Integer, View> modifierViews = new HashMap<>();
+    private final Map<Integer, TextView> digitKeyViews = new HashMap<>();
     private final Map<Integer, Runnable> longClickRunnables = new HashMap<>();
+
+    private static final int[] DIGIT_KEYCODES = {
+            KeyEvent.KEYCODE_1, KeyEvent.KEYCODE_2, KeyEvent.KEYCODE_3, KeyEvent.KEYCODE_4, KeyEvent.KEYCODE_5,
+            KeyEvent.KEYCODE_6, KeyEvent.KEYCODE_7, KeyEvent.KEYCODE_8, KeyEvent.KEYCODE_9, KeyEvent.KEYCODE_0
+    };
+    private static final String[] DIGIT_LABELS_NORMAL = {"1", "2", "3", "4", "5", "6", "7", "8", "9", "0"};
+    private static final String[] DIGIT_LABELS_SHIFT = {"!", "\"", "·", "$", "%", "&", "/", "(", ")", "="};
+    private static final String[] DIGIT_LABELS_ALTGR = {"|", "@", "#", "~", "€", "¬", "7", "8", "9", "0"};
     private Runnable activeRepeatRunnable;
     private float dragStartRawX;
     private float dragStartRawY;
@@ -268,6 +277,20 @@ public class KeyBoardLayoutController {
     private boolean isShiftActive() {
         return modifierTracker.isActive(KeyEvent.KEYCODE_SHIFT_LEFT)
                 || modifierTracker.isActive(KeyEvent.KEYCODE_SHIFT_RIGHT);
+    }
+
+    private boolean isCtrlActive() {
+        return modifierTracker.isActive(KeyEvent.KEYCODE_CTRL_LEFT)
+                || modifierTracker.isActive(KeyEvent.KEYCODE_CTRL_RIGHT);
+    }
+
+    private boolean isAltActive() {
+        return modifierTracker.isActive(KeyEvent.KEYCODE_ALT_LEFT)
+                || modifierTracker.isActive(KeyEvent.KEYCODE_ALT_RIGHT);
+    }
+
+    private boolean isAltGrActive() {
+        return isCtrlActive() && isAltActive();
     }
 
     public KeyBoardLayoutController(FrameLayout layout, final Context context, PreferenceConfiguration prefConfig) {
@@ -589,6 +612,9 @@ public class KeyBoardLayoutController {
                             && !TextUtils.equals("hide", keyTag)) {
                         try {
                             int keycode = Integer.parseInt(keyTag);
+                            if (keycode >= KeyEvent.KEYCODE_0 && keycode <= KeyEvent.KEYCODE_9 && child instanceof TextView) {
+                                digitKeyViews.put(keycode, (TextView) child);
+                            }
                             if (isModifierKey(keycode)) {
                                 modifierViews.put(keycode, child);
                                 longClickRunnables.put(keycode, () -> {
@@ -1086,6 +1112,24 @@ public class KeyBoardLayoutController {
             view.setBackgroundResource(R.drawable.bg_ax_keyboard_button_oneshot);
         } else {
             view.setBackgroundResource(R.drawable.bg_ax_keyboard_button);
+        }
+        updateDigitKeyLabels();
+    }
+
+    private void updateDigitKeyLabels() {
+        String[] labels;
+        if (isAltGrActive()) {
+            labels = DIGIT_LABELS_ALTGR;
+        } else if (isShiftActive()) {
+            labels = DIGIT_LABELS_SHIFT;
+        } else {
+            labels = DIGIT_LABELS_NORMAL;
+        }
+        for (int i = 0; i < DIGIT_KEYCODES.length; i++) {
+            TextView keyView = digitKeyViews.get(DIGIT_KEYCODES[i]);
+            if (keyView != null) {
+                keyView.setText(labels[i]);
+            }
         }
     }
 

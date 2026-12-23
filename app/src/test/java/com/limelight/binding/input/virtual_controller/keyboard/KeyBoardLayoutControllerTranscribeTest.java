@@ -229,4 +229,47 @@ public class KeyBoardLayoutControllerTranscribeTest {
         assertEquals(KeyEvent.KEYCODE_ENTER, sentKeys.get(1).getKeyCode());
         assertEquals(KeyEvent.ACTION_UP, sentKeys.get(1).getAction());
     }
+
+    @Test
+    public void digitKeyLabels_updateForShiftAndCtrlAlt() {
+        FrameLayout container = new FrameLayout(ctx);
+        prefConfig.stickyModifierKey = true;
+        KeyBoardLayoutController controller = new KeyBoardLayoutController(container, ctx, prefConfig);
+        controller.refreshLayout();
+        controller.show();
+
+        View keyboardView = container.getChildAt(0);
+        View shiftKey = keyboardView.findViewWithTag(String.valueOf(KeyEvent.KEYCODE_SHIFT_LEFT));
+        View ctrlKey = keyboardView.findViewWithTag(String.valueOf(KeyEvent.KEYCODE_CTRL_LEFT));
+        View altKey = keyboardView.findViewWithTag(String.valueOf(KeyEvent.KEYCODE_ALT_LEFT));
+        TextView key1 = keyboardView.findViewWithTag(String.valueOf(KeyEvent.KEYCODE_1));
+        TextView key2 = keyboardView.findViewWithTag(String.valueOf(KeyEvent.KEYCODE_2));
+        TextView key5 = keyboardView.findViewWithTag(String.valueOf(KeyEvent.KEYCODE_5));
+        TextView key0 = keyboardView.findViewWithTag(String.valueOf(KeyEvent.KEYCODE_0));
+
+        assertEquals("1", key1.getText().toString());
+        assertEquals("2", key2.getText().toString());
+        assertEquals("5", key5.getText().toString());
+        assertEquals("0", key0.getText().toString());
+
+        // Shift active -> Spanish shifted symbols
+        tapView(shiftKey);
+        assertEquals("!", key1.getText().toString());
+        assertEquals("\"", key2.getText().toString());
+        assertEquals("%", key5.getText().toString());
+        assertEquals("=", key0.getText().toString());
+
+        // Pressing a non-modifier key releases one-shot Shift and restores digits
+        tapView(key1);
+        assertEquals("1", key1.getText().toString());
+        assertEquals("2", key2.getText().toString());
+
+        // Ctrl + Alt active -> Spanish AltGr symbols
+        tapView(ctrlKey);
+        tapView(altKey);
+        assertEquals("|", key1.getText().toString());
+        assertEquals("@", key2.getText().toString());
+        assertEquals("€", key5.getText().toString());
+        assertEquals("0", key0.getText().toString());
+    }
 }
