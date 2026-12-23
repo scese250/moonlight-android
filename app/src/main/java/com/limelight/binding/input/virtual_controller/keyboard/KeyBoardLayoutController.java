@@ -183,16 +183,13 @@ public class KeyBoardLayoutController {
     }
 
     private View fnRowView;
-    private View esRowView;
     private View keysContainerView;
     private View transcribeBarView;
     private TextView transcribePreviewText;
     private ImageView transcribeBtn;
     private TextView collapseBtn;
     private TextView fnToggleBtn;
-    private TextView esToggleBtn;
     private boolean showFnRow;
-    private boolean showEsRow = false;
     private boolean keysCollapsed = false;
     private int normalKeyboardHeight = 0;
 
@@ -317,9 +314,7 @@ public class KeyBoardLayoutController {
     private void initHeaderControls() {
         keysContainerView = keyboardView.findViewById(R.id.axKeyboardKeysContainer);
         fnRowView = keyboardView.findViewById(R.id.axKeyboardFnRow);
-        esRowView = keyboardView.findViewById(R.id.axKeyboardEsRow);
         fnToggleBtn = keyboardView.findViewById(R.id.axKeyboardBtnFn);
-        esToggleBtn = keyboardView.findViewById(R.id.axKeyboardBtnEs);
         transcribeBtn = keyboardView.findViewById(R.id.axKeyboardBtnTranscribe);
         collapseBtn = keyboardView.findViewById(R.id.axKeyboardBtnCollapse);
         transcribeBarView = keyboardView.findViewById(R.id.axKeyboardTranscribeBar);
@@ -393,14 +388,8 @@ public class KeyBoardLayoutController {
         if (fnRowView != null) {
             fnRowView.setVisibility(showFnRow ? View.VISIBLE : View.GONE);
         }
-        if (esRowView != null) {
-            esRowView.setVisibility(showEsRow ? View.VISIBLE : View.GONE);
-        }
         if (fnToggleBtn != null) {
             fnToggleBtn.setBackgroundResource(showFnRow ? R.drawable.bg_ax_keyboard_button_oneshot : R.drawable.bg_ax_keyboard_button);
-        }
-        if (esToggleBtn != null) {
-            esToggleBtn.setBackgroundResource(showEsRow ? R.drawable.bg_ax_keyboard_button_oneshot : R.drawable.bg_ax_keyboard_button);
         }
     }
 
@@ -421,13 +410,6 @@ public class KeyBoardLayoutController {
             if (TextUtils.equals("ctrl_fn", tag)) {
                 if (eventAction == MotionEvent.ACTION_UP) {
                     showFnRow = !showFnRow;
-                    applyRowVisibility();
-                }
-                return true;
-            }
-            if (TextUtils.equals("ctrl_es", tag)) {
-                if (eventAction == MotionEvent.ACTION_UP) {
-                    showEsRow = !showEsRow;
                     applyRowVisibility();
                 }
                 return true;
