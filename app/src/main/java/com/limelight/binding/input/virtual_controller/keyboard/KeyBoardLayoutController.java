@@ -202,6 +202,7 @@ public class KeyBoardLayoutController {
     private boolean transcribeConnecting = false;
     private boolean swallowedTranscribeBackDown = false;
     private boolean pendingInjectOnEnterUp = false;
+    private boolean lastInjectWasText = false;
     private TextSender textSenderOverride;
 
     private final ModifierStateTracker modifierTracker = new ModifierStateTracker();
@@ -463,6 +464,9 @@ public class KeyBoardLayoutController {
             if (tag.startsWith("utf8:")) {
                 return handleUtf8KeyTouch(v, eventAction, tag.substring(5));
             }
+            if (tag.startsWith("pair:")) {
+                return handleUtf8PairKeyTouch(v, eventAction, tag.substring(5));
+            }
 
             int keyCode;
             try {
@@ -579,7 +583,10 @@ public class KeyBoardLayoutController {
                 String keyTag = (String) rawTag;
                 if (!TextUtils.equals("ctrl_row", keyTag)) {
                     child.setOnTouchListener(touchListener);
-                    if (!keyTag.startsWith("ctrl_") && !keyTag.startsWith("utf8:") && !TextUtils.equals("hide", keyTag)) {
+                    if (!keyTag.startsWith("ctrl_")
+                            && !keyTag.startsWith("utf8:")
+                            && !keyTag.startsWith("pair:")
+                            && !TextUtils.equals("hide", keyTag)) {
                         try {
                             int keycode = Integer.parseInt(keyTag);
                             if (isModifierKey(keycode)) {
@@ -757,11 +764,13 @@ public class KeyBoardLayoutController {
     public void stopTranscribeLive() {
         transcribeConnecting = false;
         transcribeActive = false;
+        lastInjectWasText = false;
         transcribeClient.stop();
         updateTranscribeBarUi();
     }
 
     private void handleTranscribeBackspace() {
+        lastInjectWasText = false;
         if (transcribeBuffer.backspace()) {
             updateTranscribeBarUi();
         }
@@ -771,10 +780,24 @@ public class KeyBoardLayoutController {
         String toSend = transcribeBuffer.consumeForInjection();
         updateTranscribeBarUi();
         if (toSend.isEmpty()) {
+            if (lastInjectWasText) {
+                lastInjectWasText = false;
+                sendEnterKey();
+            }
             return;
         }
         sendUtf8TextChunked(toSend);
+        lastInjectWasText = true;
         releaseOneShotModifiers();
+    }
+
+    private void sendEnterKey() {
+        KeyEvent down = new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER);
+        down.setSource(0);
+        sendKeyEvent(down);
+        KeyEvent up = new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER);
+        up.setSource(0);
+        sendKeyEvent(up);
     }
 
     public boolean isTranscribeBarOnlyVisible() {
@@ -799,12 +822,8 @@ public class KeyBoardLayoutController {
             injectTranscribeText();
             return;
         }
-        KeyEvent down = new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER);
-        down.setSource(0);
-        sendKeyEvent(down);
-        KeyEvent up = new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER);
-        up.setSource(0);
-        sendKeyEvent(up);
+        lastInjectWasText = false;
+        sendEnterKey();
     }
 
     private void sendUtf8TextChunked(String text) {
@@ -936,7 +955,7 @@ public class KeyBoardLayoutController {
         }
         switch (prefConfig.onscreenKeyboardAlignMode) {
             case "left":
-                return Math.max(0, safe.left);
+                return 0;
             case "right":
                 return Math.max(0, parentWidth - safe.right - kbWidth);
             case "center":
@@ -971,6 +990,34 @@ public class KeyBoardLayoutController {
                 if (Game.instance != null && Game.instance.connected && Game.instance.conn != null) {
                     String toSend = isShiftActive() ? ch.toUpperCase(Locale.ROOT) : ch;
                     Game.instance.conn.sendUtf8Text(toSend);
+                }
+                releaseOneShotModifiers();
+                return true;
+
+            case MotionEvent.ACTION_CANCEL:
+                v.setBackgroundResource(R.drawable.bg_ax_keyboard_button);
+                return true;
+
+            default:
+                return false;
+        }
+    }
+
+    private boolean handleUtf8PairKeyTouch(View v, int eventAction, String pair) {
+        int sep = pair.indexOf('|');
+        String normal = sep >= 0 ? pair.substring(0, sep) : pair;
+        String shifted = sep >= 0 ? pair.substring(sep + 1) : normal.toUpperCase(Locale.ROOT);
+        switch (eventAction) {
+            case MotionEvent.ACTION_DOWN:
+                triggerKeyDownHaptic();
+                v.setBackgroundResource(R.drawable.bg_ax_keyboard_button_confirm);
+                return true;
+
+            case MotionEvent.ACTION_UP:
+                triggerKeyUpHaptic();
+                v.setBackgroundResource(R.drawable.bg_ax_keyboard_button);
+                if (Game.instance != null && Game.instance.connected && Game.instance.conn != null) {
+                    Game.instance.conn.sendUtf8Text(isShiftActive() ? shifted : normal);
                 }
                 releaseOneShotModifiers();
                 return true;
@@ -1262,7 +1309,7 @@ public class KeyBoardLayoutController {
         final int basePad = dip2px(context, 3);
         Insets safe = readRootSafeInsets();
         if (width == ViewGroup.LayoutParams.MATCH_PARENT) {
-            keyboardView.setPadding(basePad + safe.left, basePad, basePad + safe.right, basePad);
+            keyboardView.setPadding(basePad, basePad, basePad + safe.right, basePad);
         } else {
             keyboardView.setPadding(basePad, basePad, basePad, basePad);
         }
@@ -1292,7 +1339,7 @@ public class KeyBoardLayoutController {
                         applyDefaultMargins(lp, w, h);
                         if (lp.width == ViewGroup.LayoutParams.MATCH_PARENT) {
                             Insets postSafe = readRootSafeInsets();
-                            keyboardView.setPadding(basePad + postSafe.left, basePad, basePad + postSafe.right, basePad);
+                            keyboardView.setPadding(basePad, basePad, basePad + postSafe.right, basePad);
                         }
                         keyboardView.post(keyboardView::requestLayout);
                     }

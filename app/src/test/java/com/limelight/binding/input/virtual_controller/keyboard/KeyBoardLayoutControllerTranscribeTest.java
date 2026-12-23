@@ -190,4 +190,43 @@ public class KeyBoardLayoutControllerTranscribeTest {
         downBar.recycle();
         upBar.recycle();
     }
+
+    @Test
+    public void doubleInject_sendsEnterOnSecondTap_andSpanishKeysExist() {
+        FrameLayout container = new FrameLayout(ctx);
+        prefConfig.geminiApiKey = "AIzaTestKey123";
+        List<String> sentTexts = new ArrayList<>();
+        List<KeyEvent> sentKeys = new ArrayList<>();
+
+        KeyBoardLayoutController controller = new KeyBoardLayoutController(container, ctx, prefConfig) {
+            @Override
+            public void sendKeyEvent(KeyEvent keyEvent) {
+                sentKeys.add(keyEvent);
+            }
+        };
+        controller.setTextSenderForTest(sentTexts::add);
+        controller.refreshLayout();
+        controller.show();
+
+        View keyboardView = container.getChildAt(0);
+        assertNotNull(keyboardView.findViewWithTag("utf8:ñ"));
+        assertNotNull(keyboardView.findViewWithTag("pair:¡|¿"));
+        assertNotNull(keyboardView.findViewWithTag("pair:ç|Ç"));
+        assertNotNull(keyboardView.findViewWithTag("pair:,|;"));
+
+        View injectBtn = keyboardView.findViewById(R.id.axKeyboardBtnTranscribeInject);
+        controller.getTranscribeBufferForTest().onFinal("Hola");
+
+        tapView(injectBtn);
+        assertEquals(1, sentTexts.size());
+        assertEquals("Hola", sentTexts.get(0));
+        assertEquals(0, sentKeys.size());
+
+        tapView(injectBtn);
+        assertEquals(2, sentKeys.size());
+        assertEquals(KeyEvent.KEYCODE_ENTER, sentKeys.get(0).getKeyCode());
+        assertEquals(KeyEvent.ACTION_DOWN, sentKeys.get(0).getAction());
+        assertEquals(KeyEvent.KEYCODE_ENTER, sentKeys.get(1).getKeyCode());
+        assertEquals(KeyEvent.ACTION_UP, sentKeys.get(1).getAction());
+    }
 }

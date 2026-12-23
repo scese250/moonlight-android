@@ -371,8 +371,8 @@
             android:layout_weight="90"
             android:background="@drawable/bg_ax_keyboard_button"
             android:gravity="center"
-            android:tag="68"
-            android:text="~`"
+            android:tag="pair:º|ª"
+            android:text="ªº"
             android:textSize="12sp" />
 
         <TextView
@@ -481,8 +481,8 @@
             android:layout_weight="100"
             android:background="@drawable/bg_ax_keyboard_button"
             android:gravity="center"
-            android:tag="69"
-            android:text="_-"
+            android:tag="pair:'|?"
+            android:text="\?'"
             android:textSize="12sp" />
 
         <TextView
@@ -491,8 +491,8 @@
             android:layout_weight="100"
             android:background="@drawable/bg_ax_keyboard_button"
             android:gravity="center"
-            android:tag="70"
-            android:text="+="
+            android:tag="pair:¡|¿"
+            android:text="¿¡"
             android:textSize="12sp" />
 
         <TextView
@@ -630,8 +630,8 @@
             android:layout_weight="100"
             android:background="@drawable/bg_ax_keyboard_button"
             android:gravity="center"
-            android:tag="71"
-            android:text="{["
+            android:tag="pair:`|^"
+            android:text="^`"
             android:textSize="12sp" />
 
         <TextView
@@ -640,8 +640,8 @@
             android:layout_weight="100"
             android:background="@drawable/bg_ax_keyboard_button"
             android:gravity="center"
-            android:tag="72"
-            android:text="}]"
+            android:tag="pair:+|*"
+            android:text="*+"
             android:textSize="12sp" />
 
         <TextView
@@ -650,8 +650,8 @@
             android:layout_weight="100"
             android:background="@drawable/bg_ax_keyboard_button"
             android:gravity="center"
-            android:tag="73"
-            android:text="|\\"
+            android:tag="pair:ç|Ç"
+            android:text="Çç"
             android:textSize="12sp" />
     </LinearLayout>
 
@@ -768,8 +768,8 @@
             android:layout_weight="100"
             android:background="@drawable/bg_ax_keyboard_button"
             android:gravity="center"
-            android:tag="74"
-            android:text=":;"
+            android:tag="utf8:ñ"
+            android:text="Ñ"
             android:textSize="12sp" />
 
         <TextView
@@ -778,8 +778,8 @@
             android:layout_weight="100"
             android:background="@drawable/bg_ax_keyboard_button"
             android:gravity="center"
-            android:tag="75"
-            android:text="&quot;'"
+            android:tag="pair:´|¨"
+            android:text="¨´"
             android:textSize="12sp" />
 
         <TextView
@@ -887,8 +887,8 @@
             android:layout_weight="100"
             android:background="@drawable/bg_ax_keyboard_button"
             android:gravity="center"
-            android:tag="55"
-            android:text="&lt;,"
+            android:tag="pair:,|;"
+            android:text=";,"
             android:textSize="12sp" />
 
         <TextView
@@ -897,8 +897,8 @@
             android:layout_weight="100"
             android:background="@drawable/bg_ax_keyboard_button"
             android:gravity="center"
-            android:tag="56"
-            android:text=">."
+            android:tag="pair:.|:"
+            android:text=":."
             android:textSize="12sp" />
 
         <TextView
@@ -907,8 +907,8 @@
             android:layout_weight="100"
             android:background="@drawable/bg_ax_keyboard_button"
             android:gravity="center"
-            android:tag="76"
-            android:text="&#63;/"
+            android:tag="pair:-|_"
+            android:text="_-"
             android:textSize="12sp" />
 
         <TextView
