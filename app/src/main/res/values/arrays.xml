@@ -207,5 +207,15 @@
         <item>left</item>
         <item>right</item>
     </string-array>
+    <string-array name="edge_combo_position_names">
+        <item>@string/edge_combo_pos_bottom</item>
+        <item>@string/edge_combo_pos_top</item>
+        <item>@string/edge_combo_pos_right</item>
+    </string-array>
+    <string-array name="edge_combo_position_values" translatable="false">
+        <item>bottom</item>
+        <item>top</item>
+        <item>right</item>
+    </string-array>
 
 </resources>

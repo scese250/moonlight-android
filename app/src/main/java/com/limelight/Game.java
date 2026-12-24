@@ -4426,6 +4426,11 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                     public boolean isHudEnabled() {
                         return prefConfig.enablePerfOverlay;
                     }
+
+                    @Override
+                    public void onSendKeyCombo(short[] keys) {
+                        sendKeys(keys);
+                    }
                 }
         );
     }

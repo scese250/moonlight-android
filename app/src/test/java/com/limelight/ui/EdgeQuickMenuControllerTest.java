@@ -12,6 +12,7 @@ import android.widget.LinearLayout;
 import androidx.test.core.app.ApplicationProvider;
 
 import com.limelight.R;
+import com.limelight.binding.input.KeyboardTranslator;
 import com.limelight.preferences.PreferenceConfiguration;
 
 import org.junit.Before;
@@ -25,6 +26,7 @@ import org.robolectric.shadows.ShadowToast;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -37,6 +39,7 @@ public class EdgeQuickMenuControllerTest {
     private PreferenceConfiguration prefConfig;
     private FrameLayout parent;
     private AtomicInteger mouseMode;
+    private AtomicReference<short[]> lastCombo;
 
     @Before
     public void setUp() {
@@ -46,11 +49,18 @@ public class EdgeQuickMenuControllerTest {
         prefConfig.edgeQuickMenuLocked = true;
         prefConfig.edgeQuickMenuYRatio = 0.5f;
         prefConfig.edgeQuickMenuItems = PreferenceConfiguration.DEFAULT_EDGE_QUICK_MENU_ITEMS;
+        prefConfig.edgeComboItems = PreferenceConfiguration.DEFAULT_EDGE_COMBO_ITEMS;
+        prefConfig.edgeComboVisible = true;
+        prefConfig.edgeComboPosition = "bottom";
+        prefConfig.edgeComboXRatio = -1f;
+        prefConfig.edgeComboYRatio = -1f;
         prefConfig.geminiApiKey = "";
         mouseMode = new AtomicInteger(0);
+        lastCombo = new AtomicReference<>(null);
 
         parent = new FrameLayout(ctx);
         LayoutInflater.from(ctx).inflate(R.layout.layout_edge_quick_menu, parent, true);
+        LayoutInflater.from(ctx).inflate(R.layout.layout_edge_combos, parent, true);
         layoutContainer(parent, 1920, 1080);
     }
 
@@ -96,6 +106,11 @@ public class EdgeQuickMenuControllerTest {
             @Override
             public boolean isHudEnabled() {
                 return false;
+            }
+
+            @Override
+            public void onSendKeyCombo(short[] keys) {
+                lastCombo.set(keys);
             }
         });
     }
@@ -259,5 +274,57 @@ public class EdgeQuickMenuControllerTest {
 
         int expandedCenterY = expandedLp.topMargin + (root.getHeight() / 2);
         assertTrue(Math.abs(expandedCenterY - collapsedCenterY) <= 4);
+    }
+
+    @Test
+    public void floatingCombos_toggleWithX_sendAndCollapseOnTap_andSupportPositions() {
+        EdgeQuickMenuController controller = createController();
+        LinearLayout comboContainer = parent.findViewById(R.id.edgeComboContainer);
+        View toggleCombosBtn = parent.findViewById(R.id.edgeBtnToggleCombos);
+
+        // Collapsed -> floating combos hidden
+        assertEquals(View.GONE, comboContainer.getVisibility());
+
+        // Expand -> floating combos visible with transparent background (no bar)
+        controller.toggleExpanded();
+        ShadowLooper.idleMainLooper();
+        assertEquals(View.VISIBLE, comboContainer.getVisibility());
+        assertEquals(null, comboContainer.getBackground());
+        assertEquals(LinearLayout.HORIZONTAL, comboContainer.getOrientation());
+
+        // Tap X toggle -> combos hidden immediately while menu stays expanded
+        toggleCombosBtn.performClick();
+        assertFalse(prefConfig.edgeComboVisible);
+        assertEquals(View.GONE, comboContainer.getVisibility());
+        assertTrue(controller.isExpanded());
+
+        // Tap X toggle again -> combos reappear
+        toggleCombosBtn.performClick();
+        assertTrue(prefConfig.edgeComboVisible);
+        assertEquals(View.VISIBLE, comboContainer.getVisibility());
+
+        // Tap Alt + Enter pill -> sends VK_LMENU + VK_RETURN, shows toast, collapses both
+        View altEnterPill = comboContainer.findViewWithTag("alt_enter");
+        long t = SystemClock.uptimeMillis();
+        MotionEvent d = MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, 10f, 10f, 0);
+        MotionEvent u = MotionEvent.obtain(t, t + 10, MotionEvent.ACTION_UP, 10f, 10f, 0);
+        altEnterPill.dispatchTouchEvent(d);
+        altEnterPill.dispatchTouchEvent(u);
+        d.recycle();
+        u.recycle();
+
+        short[] sent = lastCombo.get();
+        assertEquals(2, sent.length);
+        assertEquals((short) KeyboardTranslator.VK_LMENU, sent[0]);
+        assertEquals((short) KeyboardTranslator.VK_RETURN, sent[1]);
+        assertEquals("Alt + Enter", ShadowToast.getTextOfLatestToast());
+        assertFalse(controller.isExpanded());
+        assertEquals(View.GONE, comboContainer.getVisibility());
+
+        // Right-side style -> vertical orientation
+        prefConfig.edgeComboPosition = "right";
+        controller.toggleExpanded();
+        ShadowLooper.idleMainLooper();
+        assertEquals(LinearLayout.VERTICAL, comboContainer.getOrientation());
     }
 }

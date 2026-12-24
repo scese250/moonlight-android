@@ -120,4 +120,6 @@
 
     <include layout="@layout/layout_edge_quick_menu" />
 
+    <include layout="@layout/layout_edge_combos" />
+
 </merge>

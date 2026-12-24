@@ -148,10 +148,18 @@ public class PreferenceConfiguration {
     public static final String STRING_EDGE_QUICK_MENU_ITEMS = "string_edge_quick_menu_items";
     public static final String STRING_EDGE_QUICK_MENU_SIDE = "list_edge_quick_menu_side";
     public static final String SEEKBAR_EDGE_QUICK_MENU_OPACITY = "seekbar_edge_quick_menu_opacity";
+    public static final String STRING_EDGE_COMBO_ITEMS = "string_edge_combo_items";
+    public static final String CHECKBOX_EDGE_COMBO_VISIBLE = "checkbox_edge_combo_visible";
+    public static final String STRING_EDGE_COMBO_POSITION = "list_edge_combo_position";
+    public static final String FLOAT_EDGE_COMBO_X_RATIO = "float_edge_combo_x_ratio";
+    public static final String FLOAT_EDGE_COMBO_Y_RATIO = "float_edge_combo_y_ratio";
     public static final String DEFAULT_EDGE_QUICK_MENU_ITEMS =
             "multi_touch,absolute_touch,trackpad_natural,keyboard,voice_bar,enter";
     public static final String DEFAULT_EDGE_QUICK_MENU_SIDE = "right";
     public static final int DEFAULT_EDGE_QUICK_MENU_OPACITY = 100;
+    public static final String DEFAULT_EDGE_COMBO_ITEMS =
+            "alt_enter,ctrl_c,ctrl_v,ctrl_z,alt_tab,win_d,esc";
+    public static final String DEFAULT_EDGE_COMBO_POSITION = "bottom";
 
     static final String DEFAULT_RESOLUTION = "1280x720";
     static final String DEFAULT_FPS = "60";
@@ -286,6 +294,11 @@ public class PreferenceConfiguration {
     public String edgeQuickMenuItems = DEFAULT_EDGE_QUICK_MENU_ITEMS;
     public String edgeQuickMenuSide = DEFAULT_EDGE_QUICK_MENU_SIDE;
     public int edgeQuickMenuOpacity = DEFAULT_EDGE_QUICK_MENU_OPACITY;
+    public String edgeComboItems = DEFAULT_EDGE_COMBO_ITEMS;
+    public boolean edgeComboVisible = true;
+    public String edgeComboPosition = DEFAULT_EDGE_COMBO_POSITION;
+    public float edgeComboXRatio = -1f;
+    public float edgeComboYRatio = -1f;
 
     public boolean hasGeminiApiKey() {
         return geminiApiKey != null && !geminiApiKey.trim().isEmpty();
@@ -1037,6 +1050,14 @@ private static int getFramePacingValue(Context context) {
         config.edgeQuickMenuSide = "left".equals(rawSide) ? "left" : "right";
         config.edgeQuickMenuOpacity = Math.max(10, Math.min(100,
                 prefs.getInt(SEEKBAR_EDGE_QUICK_MENU_OPACITY, DEFAULT_EDGE_QUICK_MENU_OPACITY)));
+        config.edgeComboItems = prefs.getString(STRING_EDGE_COMBO_ITEMS, DEFAULT_EDGE_COMBO_ITEMS);
+        config.edgeComboVisible = prefs.getBoolean(CHECKBOX_EDGE_COMBO_VISIBLE, true);
+        String rawComboPos = prefs.getString(STRING_EDGE_COMBO_POSITION, DEFAULT_EDGE_COMBO_POSITION);
+        config.edgeComboPosition = ("top".equals(rawComboPos) || "right".equals(rawComboPos))
+                ? rawComboPos
+                : DEFAULT_EDGE_COMBO_POSITION;
+        config.edgeComboXRatio = prefs.getFloat(FLOAT_EDGE_COMBO_X_RATIO, -1f);
+        config.edgeComboYRatio = prefs.getFloat(FLOAT_EDGE_COMBO_Y_RATIO, -1f);
 
         config.enableKeyboardSquare=prefs.getBoolean("checkbox_enable_keyboard_square",false);
 

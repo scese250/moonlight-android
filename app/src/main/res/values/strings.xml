@@ -780,4 +780,14 @@
     <string name="summary_edge_quick_menu_side">Anchor the quick-access handle to the left or right edge of the screen.</string>
     <string name="title_edge_quick_menu_opacity">Side quick-access handle opacity</string>
     <string name="summary_edge_quick_menu_opacity">Adjust the transparency of the collapsed edge arrow handle.</string>
+    <string name="edge_combo_toggle">Show or hide key combo buttons</string>
+    <string name="edge_combo_shown">Key combo buttons shown</string>
+    <string name="edge_combo_hidden">Key combo buttons hidden</string>
+    <string name="edge_combo_configure">Key combos</string>
+    <string name="edge_combo_position_title">Key combo position</string>
+    <string name="edge_combo_pos_bottom">Bottom</string>
+    <string name="edge_combo_pos_top">Top</string>
+    <string name="edge_combo_pos_right">Right side</string>
+    <string name="title_edge_combo_position">Floating key combos position</string>
+    <string name="summary_edge_combo_position">Choose where floating key combo buttons appear when the side menu opens.</string>
 </resources>

@@ -345,4 +345,14 @@
     <string name="summary_edge_quick_menu_side">Ancla la flecha de acceso rápido al borde izquierdo o derecho de la pantalla.</string>
     <string name="title_edge_quick_menu_opacity">Opacidad de la flecha lateral</string>
     <string name="summary_edge_quick_menu_opacity">Ajusta la transparencia de la pestaña contraída en el borde.</string>
+    <string name="edge_combo_toggle">Mostrar u ocultar combinaciones de teclas</string>
+    <string name="edge_combo_shown">Combinaciones visibles</string>
+    <string name="edge_combo_hidden">Combinaciones ocultas</string>
+    <string name="edge_combo_configure">Combinaciones</string>
+    <string name="edge_combo_position_title">Posición de combinaciones</string>
+    <string name="edge_combo_pos_bottom">Abajo</string>
+    <string name="edge_combo_pos_top">Arriba</string>
+    <string name="edge_combo_pos_right">Derecha</string>
+    <string name="title_edge_combo_position">Posición de botones de combinaciones</string>
+    <string name="summary_edge_combo_position">Elige dónde aparecen los botones flotantes de combinaciones al abrir el menú lateral.</string>
 </resources>

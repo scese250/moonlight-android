@@ -658,6 +658,14 @@
             app:iconSpaceReserved="false"
             seekbar:min="10"
             seekbar:step="5" />
+        <ListPreference
+            android:defaultValue="bottom"
+            android:entries="@array/edge_combo_position_names"
+            android:entryValues="@array/edge_combo_position_values"
+            android:key="list_edge_combo_position"
+            android:summary="@string/summary_edge_combo_position"
+            android:title="@string/title_edge_combo_position"
+            app:iconSpaceReserved="false" />
         <CheckBoxPreference
             android:defaultValue="false"
             android:key="checkbox_disable_warnings"

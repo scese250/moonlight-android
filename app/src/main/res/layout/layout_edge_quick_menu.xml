@@ -140,11 +140,22 @@
             android:id="@+id/edgeBtnCustomize"
             android:layout_width="36dp"
             android:layout_height="36dp"
+            android:layout_marginBottom="4dp"
             android:background="@drawable/bg_edge_menu_item"
             android:contentDescription="@string/edge_menu_customize"
             android:padding="8dp"
             android:scaleType="centerInside"
             android:src="@drawable/ic_settings" />
+
+        <ImageButton
+            android:id="@+id/edgeBtnToggleCombos"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:background="@drawable/bg_edge_menu_item"
+            android:contentDescription="@string/edge_combo_toggle"
+            android:padding="8dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_close" />
     </LinearLayout>
 
     <ImageView

@@ -6,6 +6,7 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
@@ -16,11 +17,13 @@ import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 
 import com.limelight.R;
+import com.limelight.binding.input.KeyboardTranslator;
 import com.limelight.preferences.PreferenceConfiguration;
 import com.limelight.profiles.ProfilesManager;
 
@@ -69,6 +72,35 @@ public class EdgeQuickMenuController {
             R.string.edge_menu_hud
     };
 
+    static final class KeyComboPreset {
+        final String key;
+        final String label;
+        final short[] vkCodes;
+
+        KeyComboPreset(String key, String label, short[] vkCodes) {
+            this.key = key;
+            this.label = label;
+            this.vkCodes = vkCodes;
+        }
+    }
+
+    static final KeyComboPreset[] ALL_COMBO_PRESETS = {
+            new KeyComboPreset("alt_enter", "Alt + Enter", new short[]{KeyboardTranslator.VK_LMENU, KeyboardTranslator.VK_RETURN}),
+            new KeyComboPreset("ctrl_c", "Ctrl + C", new short[]{KeyboardTranslator.VK_LCONTROL, KeyboardTranslator.VK_C}),
+            new KeyComboPreset("ctrl_v", "Ctrl + V", new short[]{KeyboardTranslator.VK_LCONTROL, KeyboardTranslator.VK_V}),
+            new KeyComboPreset("ctrl_x", "Ctrl + X", new short[]{KeyboardTranslator.VK_LCONTROL, KeyboardTranslator.VK_X}),
+            new KeyComboPreset("ctrl_z", "Ctrl + Z", new short[]{KeyboardTranslator.VK_LCONTROL, KeyboardTranslator.VK_Z}),
+            new KeyComboPreset("ctrl_a", "Ctrl + A", new short[]{KeyboardTranslator.VK_LCONTROL, KeyboardTranslator.VK_A}),
+            new KeyComboPreset("ctrl_s", "Ctrl + S", new short[]{KeyboardTranslator.VK_LCONTROL, KeyboardTranslator.VK_S}),
+            new KeyComboPreset("alt_tab", "Alt + Tab", new short[]{KeyboardTranslator.VK_LMENU, KeyboardTranslator.VK_TAB}),
+            new KeyComboPreset("alt_f4", "Alt + F4", new short[]{KeyboardTranslator.VK_LMENU, KeyboardTranslator.VK_F4}),
+            new KeyComboPreset("win_d", "Win + D", new short[]{KeyboardTranslator.VK_LWIN, KeyboardTranslator.VK_D}),
+            new KeyComboPreset("ctrl_shift_esc", "Ctrl + Shift + Esc", new short[]{KeyboardTranslator.VK_LCONTROL, KeyboardTranslator.VK_LSHIFT, KeyboardTranslator.VK_ESCAPE}),
+            new KeyComboPreset("f11", "F11", new short[]{KeyboardTranslator.VK_F11}),
+            new KeyComboPreset("esc", "Esc", new short[]{KeyboardTranslator.VK_ESCAPE}),
+            new KeyComboPreset("win", "Win", new short[]{KeyboardTranslator.VK_LWIN})
+    };
+
     private static final long LONG_PRESS_DRAG_MS = 280;
     private static final int MAX_ROWS_PER_COLUMN_CAP = 5;
 
@@ -82,6 +114,7 @@ public class EdgeQuickMenuController {
         boolean isZoomModeEnabled();
         void onToggleHud();
         boolean isHudEnabled();
+        void onSendKeyCombo(short[] keys);
     }
 
     private final Context context;
@@ -106,6 +139,8 @@ public class EdgeQuickMenuController {
     private final ImageButton btnHud;
     private final ImageButton btnLock;
     private final ImageButton btnCustomize;
+    private final ImageButton btnToggleCombos;
+    private final LinearLayout comboContainer;
     private Toast activeToast;
 
     private boolean expanded = false;
@@ -115,6 +150,13 @@ public class EdgeQuickMenuController {
     private float dragStartRawY;
     private int dragStartTopMargin;
 
+    private boolean comboDragging = false;
+    private boolean comboLongPressArmed = false;
+    private float comboDragStartRawX;
+    private float comboDragStartRawY;
+    private int comboDragStartLeft;
+    private int comboDragStartTop;
+
     private final Runnable enterDragModeRunnable = new Runnable() {
         @Override
         public void run() {
@@ -123,6 +165,17 @@ public class EdgeQuickMenuController {
             }
             dragging = true;
             handleView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+        }
+    };
+
+    private final Runnable enterComboDragModeRunnable = new Runnable() {
+        @Override
+        public void run() {
+            if (!comboLongPressArmed || prefConfig.edgeQuickMenuLocked || comboContainer == null) {
+                return;
+            }
+            comboDragging = true;
+            comboContainer.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
         }
     };
 
@@ -151,13 +204,16 @@ public class EdgeQuickMenuController {
         this.btnHud = parentLayout.findViewById(R.id.edgeBtnHud);
         this.btnLock = parentLayout.findViewById(R.id.edgeBtnLock);
         this.btnCustomize = parentLayout.findViewById(R.id.edgeBtnCustomize);
+        this.btnToggleCombos = parentLayout.findViewById(R.id.edgeBtnToggleCombos);
+        this.comboContainer = parentLayout.findViewById(R.id.edgeComboContainer);
 
         initListeners();
         applyVisibilityAndItems();
         refreshActiveStates();
         parentLayout.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
-            if ((b - t) != (ob - ot)) {
+            if ((b - t) != (ob - ot) || (r - l) != (or - ol)) {
                 applySavedVerticalPosition();
+                applyComboVisibilityAndPosition();
             }
         });
         applySavedVerticalPosition();
@@ -273,13 +329,20 @@ public class EdgeQuickMenuController {
         });
         btnLock.setOnClickListener(v -> toggleLocked());
         btnCustomize.setOnClickListener(v -> showCustomizeDialog());
+        if (btnToggleCombos != null) {
+            btnToggleCombos.setOnClickListener(v -> toggleCombosVisible());
+        }
     }
 
     private void showSelectionToast(int labelResId) {
+        showSelectionToast(context.getString(labelResId));
+    }
+
+    private void showSelectionToast(CharSequence text) {
         if (activeToast != null) {
             activeToast.cancel();
         }
-        activeToast = Toast.makeText(context, labelResId, Toast.LENGTH_SHORT);
+        activeToast = Toast.makeText(context, text, Toast.LENGTH_SHORT);
         activeToast.show();
     }
 
@@ -315,13 +378,20 @@ public class EdgeQuickMenuController {
             panelView.setVisibility(View.VISIBLE);
             updateChevronIcon();
             applyCenteredOrClampedPosition();
-            handler.post(this::applyCenteredOrClampedPosition);
+            applyComboVisibilityAndPosition();
+            handler.post(() -> {
+                applyCenteredOrClampedPosition();
+                applyComboVisibilityAndPosition();
+            });
         }
     }
 
     public void collapse() {
         expanded = false;
         panelView.setVisibility(View.GONE);
+        if (comboContainer != null) {
+            comboContainer.setVisibility(View.GONE);
+        }
         updateChevronIcon();
         applySavedVerticalPosition();
         handler.post(this::applySavedVerticalPosition);
@@ -396,6 +466,10 @@ public class EdgeQuickMenuController {
                 prefConfig.edgeQuickMenuLocked ? R.string.edge_menu_locked : R.string.edge_menu_unlocked
         ));
         setItemActive(btnLock, !prefConfig.edgeQuickMenuLocked);
+        if (btnToggleCombos != null) {
+            setItemActive(btnToggleCombos, !prefConfig.edgeComboVisible);
+            btnToggleCombos.setAlpha(prefConfig.edgeComboVisible ? 1f : 0.65f);
+        }
     }
 
     public void applyVisibilityAndItems() {
@@ -414,22 +488,20 @@ public class EdgeQuickMenuController {
         btnZoom.setVisibility(enabled.contains(ITEM_ZOOM) ? View.VISIBLE : View.GONE);
         btnHud.setVisibility(enabled.contains(ITEM_HUD) ? View.VISIBLE : View.GONE);
         rebuildPanelColumns();
+        rebuildComboButtons();
+        applyComboVisibilityAndPosition();
     }
 
     private void rebuildPanelColumns() {
         List<ImageButton> visibleItems = new ArrayList<>();
-        ImageButton[] ordered = {
-                btnMultiTouch,
-                btnAbsoluteTouch,
-                btnTrackpadNatural,
-                btnTrackpadGaming,
-                btnKeyboard,
-                btnVoiceBar,
-                btnEnter,
-                btnZoom,
-                btnHud,
-                btnLock,
-                btnCustomize
+        ImageButton[] ordered = btnToggleCombos != null
+                ? new ImageButton[]{
+                btnMultiTouch, btnAbsoluteTouch, btnTrackpadNatural, btnTrackpadGaming,
+                btnKeyboard, btnVoiceBar, btnEnter, btnZoom, btnHud, btnLock, btnCustomize, btnToggleCombos
+        }
+                : new ImageButton[]{
+                btnMultiTouch, btnAbsoluteTouch, btnTrackpadNatural, btnTrackpadGaming,
+                btnKeyboard, btnVoiceBar, btnEnter, btnZoom, btnHud, btnLock, btnCustomize
         };
         for (ImageButton btn : ordered) {
             if (btn.getVisibility() == View.VISIBLE) {
@@ -507,6 +579,310 @@ public class EdgeQuickMenuController {
         ).show();
     }
 
+    private void toggleCombosVisible() {
+        prefConfig.edgeComboVisible = !prefConfig.edgeComboVisible;
+        savePreference(editor -> editor.putBoolean(
+                PreferenceConfiguration.CHECKBOX_EDGE_COMBO_VISIBLE,
+                prefConfig.edgeComboVisible
+        ));
+        refreshActiveStates();
+        applyComboVisibilityAndPosition();
+        showSelectionToast(prefConfig.edgeComboVisible ? R.string.edge_combo_shown : R.string.edge_combo_hidden);
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    private void rebuildComboButtons() {
+        if (comboContainer == null) {
+            return;
+        }
+        comboContainer.removeAllViews();
+        boolean vertical = "right".equals(prefConfig.edgeComboPosition);
+        comboContainer.setOrientation(vertical ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
+        comboContainer.setBackground(null);
+
+        Set<String> enabled = parseEnabledCombos(prefConfig.edgeComboItems);
+        float density = context.getResources().getDisplayMetrics().density;
+        int padH = Math.round(10 * density);
+        int padV = Math.round(6 * density);
+        int gap = Math.round(6 * density);
+
+        for (KeyComboPreset preset : ALL_COMBO_PRESETS) {
+            if (!enabled.contains(preset.key)) {
+                continue;
+            }
+            TextView pill = new TextView(context);
+            pill.setText(preset.label);
+            pill.setTextColor(0xFFF1F5F9);
+            pill.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
+            pill.setGravity(Gravity.CENTER);
+            pill.setBackgroundResource(R.drawable.bg_edge_combo_pill);
+            pill.setPadding(padH, padV, padH, padV);
+            pill.setSingleLine(true);
+            pill.setTag(preset.key);
+
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+            );
+            if (vertical) {
+                lp.bottomMargin = gap;
+            } else {
+                lp.setMarginEnd(gap);
+            }
+            pill.setLayoutParams(lp);
+
+            pill.setOnTouchListener((v, event) -> handleComboPillTouch(preset, event));
+            comboContainer.addView(pill);
+        }
+    }
+
+    private boolean handleComboPillTouch(KeyComboPreset preset, MotionEvent event) {
+        if (comboContainer == null) {
+            return false;
+        }
+        switch (event.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                comboDragStartRawX = event.getRawX();
+                comboDragStartRawY = event.getRawY();
+                FrameLayout.LayoutParams lp = getComboLayoutParams();
+                comboDragStartLeft = lp != null ? lp.leftMargin : 0;
+                comboDragStartTop = lp != null ? lp.topMargin : 0;
+                comboDragging = false;
+                comboLongPressArmed = !prefConfig.edgeQuickMenuLocked;
+                handler.removeCallbacks(enterComboDragModeRunnable);
+                if (comboLongPressArmed) {
+                    handler.postDelayed(enterComboDragModeRunnable, LONG_PRESS_DRAG_MS);
+                }
+                return true;
+
+            case MotionEvent.ACTION_MOVE:
+                if (!comboDragging) {
+                    float dx = Math.abs(event.getRawX() - comboDragStartRawX);
+                    float dy = Math.abs(event.getRawY() - comboDragStartRawY);
+                    if (dx > touchSlop || dy > touchSlop) {
+                        comboLongPressArmed = false;
+                        handler.removeCallbacks(enterComboDragModeRunnable);
+                    }
+                    return true;
+                }
+                moveComboContainerTo(
+                        Math.round(comboDragStartLeft + (event.getRawX() - comboDragStartRawX)),
+                        Math.round(comboDragStartTop + (event.getRawY() - comboDragStartRawY))
+                );
+                return true;
+
+            case MotionEvent.ACTION_UP:
+                handler.removeCallbacks(enterComboDragModeRunnable);
+                comboLongPressArmed = false;
+                if (comboDragging) {
+                    comboDragging = false;
+                    persistComboPosition();
+                } else {
+                    callbacks.onSendKeyCombo(preset.vkCodes);
+                    showSelectionToast(preset.label);
+                    collapse();
+                }
+                return true;
+
+            case MotionEvent.ACTION_CANCEL:
+                handler.removeCallbacks(enterComboDragModeRunnable);
+                comboLongPressArmed = false;
+                if (comboDragging) {
+                    comboDragging = false;
+                    persistComboPosition();
+                }
+                return true;
+
+            default:
+                return false;
+        }
+    }
+
+    private FrameLayout.LayoutParams getComboLayoutParams() {
+        if (comboContainer != null && comboContainer.getLayoutParams() instanceof FrameLayout.LayoutParams) {
+            return (FrameLayout.LayoutParams) comboContainer.getLayoutParams();
+        }
+        return null;
+    }
+
+    private void applyComboVisibilityAndPosition() {
+        if (comboContainer == null) {
+            return;
+        }
+        boolean shouldShow = prefConfig.showEdgeQuickMenu
+                && expanded
+                && prefConfig.edgeComboVisible
+                && comboContainer.getChildCount() > 0;
+        comboContainer.setVisibility(shouldShow ? View.VISIBLE : View.GONE);
+        if (!shouldShow) {
+            return;
+        }
+        int parentW = parentLayout.getWidth();
+        int parentH = parentLayout.getHeight();
+        FrameLayout.LayoutParams lp = getComboLayoutParams();
+        if (lp == null || parentW <= 0 || parentH <= 0) {
+            return;
+        }
+        int wSpec = View.MeasureSpec.makeMeasureSpec(parentW, View.MeasureSpec.AT_MOST);
+        int hSpec = View.MeasureSpec.makeMeasureSpec(parentH, View.MeasureSpec.AT_MOST);
+        comboContainer.measure(wSpec, hSpec);
+        int comboW = comboContainer.getMeasuredWidth();
+        int comboH = comboContainer.getMeasuredHeight();
+        int maxLeft = Math.max(0, parentW - comboW);
+        int maxTop = Math.max(0, parentH - comboH);
+
+        int desiredLeft;
+        int desiredTop;
+        int marginPx = Math.round(10 * context.getResources().getDisplayMetrics().density);
+        if (prefConfig.edgeComboXRatio >= 0f && prefConfig.edgeComboYRatio >= 0f) {
+            desiredLeft = Math.round(maxLeft * Math.max(0f, Math.min(1f, prefConfig.edgeComboXRatio)));
+            desiredTop = Math.round(maxTop * Math.max(0f, Math.min(1f, prefConfig.edgeComboYRatio)));
+        } else if ("top".equals(prefConfig.edgeComboPosition)) {
+            desiredLeft = Math.max(0, (parentW - comboW) / 2);
+            desiredTop = Math.min(marginPx, maxTop);
+        } else if ("right".equals(prefConfig.edgeComboPosition)) {
+            int panelW = rootView.getWidth() > 0 ? rootView.getWidth() : Math.round(84 * context.getResources().getDisplayMetrics().density);
+            desiredLeft = Math.max(0, Math.min(parentW - comboW - panelW - marginPx, maxLeft));
+            desiredTop = Math.max(0, (parentH - comboH) / 2);
+        } else {
+            desiredLeft = Math.max(0, (parentW - comboW) / 2);
+            desiredTop = Math.max(0, maxTop - marginPx);
+        }
+
+        lp.gravity = Gravity.TOP | Gravity.START;
+        lp.leftMargin = Math.max(0, Math.min(desiredLeft, maxLeft));
+        lp.topMargin = Math.max(0, Math.min(desiredTop, maxTop));
+        comboContainer.setLayoutParams(lp);
+    }
+
+    private void moveComboContainerTo(int desiredLeft, int desiredTop) {
+        if (comboContainer == null) {
+            return;
+        }
+        int parentW = parentLayout.getWidth();
+        int parentH = parentLayout.getHeight();
+        FrameLayout.LayoutParams lp = getComboLayoutParams();
+        if (lp == null || parentW <= 0 || parentH <= 0) {
+            return;
+        }
+        int comboW = comboContainer.getWidth() > 0 ? comboContainer.getWidth() : comboContainer.getMeasuredWidth();
+        int comboH = comboContainer.getHeight() > 0 ? comboContainer.getHeight() : comboContainer.getMeasuredHeight();
+        int maxLeft = Math.max(0, parentW - comboW);
+        int maxTop = Math.max(0, parentH - comboH);
+        lp.gravity = Gravity.TOP | Gravity.START;
+        lp.leftMargin = Math.max(0, Math.min(desiredLeft, maxLeft));
+        lp.topMargin = Math.max(0, Math.min(desiredTop, maxTop));
+        comboContainer.setLayoutParams(lp);
+    }
+
+    private void persistComboPosition() {
+        if (comboContainer == null) {
+            return;
+        }
+        int parentW = parentLayout.getWidth();
+        int parentH = parentLayout.getHeight();
+        FrameLayout.LayoutParams lp = getComboLayoutParams();
+        if (lp == null || parentW <= 0 || parentH <= 0) {
+            return;
+        }
+        int comboW = comboContainer.getWidth() > 0 ? comboContainer.getWidth() : comboContainer.getMeasuredWidth();
+        int comboH = comboContainer.getHeight() > 0 ? comboContainer.getHeight() : comboContainer.getMeasuredHeight();
+        float xRatio = Math.max(0f, Math.min(1f, (float) lp.leftMargin / (float) Math.max(1, parentW - comboW)));
+        float yRatio = Math.max(0f, Math.min(1f, (float) lp.topMargin / (float) Math.max(1, parentH - comboH)));
+        prefConfig.edgeComboXRatio = xRatio;
+        prefConfig.edgeComboYRatio = yRatio;
+        savePreference(editor -> {
+            editor.putFloat(PreferenceConfiguration.FLOAT_EDGE_COMBO_X_RATIO, xRatio);
+            editor.putFloat(PreferenceConfiguration.FLOAT_EDGE_COMBO_Y_RATIO, yRatio);
+        });
+    }
+
+    private void showComboConfigDialog() {
+        Set<String> current = parseEnabledCombos(prefConfig.edgeComboItems);
+        CharSequence[] labels = new CharSequence[ALL_COMBO_PRESETS.length];
+        boolean[] checked = new boolean[ALL_COMBO_PRESETS.length];
+        for (int i = 0; i < ALL_COMBO_PRESETS.length; i++) {
+            labels[i] = ALL_COMBO_PRESETS[i].label;
+            checked[i] = current.contains(ALL_COMBO_PRESETS[i].key);
+        }
+
+        new AlertDialog.Builder(context)
+                .setTitle(R.string.edge_combo_configure)
+                .setMultiChoiceItems(labels, checked, (dialog, which, isChecked) -> checked[which] = isChecked)
+                .setPositiveButton(R.string.edge_menu_save, (dialog, which) -> {
+                    Set<String> updated = new LinkedHashSet<>();
+                    for (int i = 0; i < ALL_COMBO_PRESETS.length; i++) {
+                        if (checked[i]) {
+                            updated.add(ALL_COMBO_PRESETS[i].key);
+                        }
+                    }
+                    String serialized = serializeEnabledItems(updated);
+                    prefConfig.edgeComboItems = serialized;
+                    savePreference(editor -> editor.putString(
+                            PreferenceConfiguration.STRING_EDGE_COMBO_ITEMS,
+                            serialized
+                    ));
+                    rebuildComboButtons();
+                    applyComboVisibilityAndPosition();
+                })
+                .setNeutralButton(R.string.edge_combo_position_title, (dialog, which) -> showComboPositionDialog())
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
+    private void showComboPositionDialog() {
+        final String[] values = {"bottom", "top", "right"};
+        final CharSequence[] labels = {
+                context.getString(R.string.edge_combo_pos_bottom),
+                context.getString(R.string.edge_combo_pos_top),
+                context.getString(R.string.edge_combo_pos_right)
+        };
+        int selected = 0;
+        for (int i = 0; i < values.length; i++) {
+            if (values[i].equals(prefConfig.edgeComboPosition)) {
+                selected = i;
+                break;
+            }
+        }
+        new AlertDialog.Builder(context)
+                .setTitle(R.string.edge_combo_position_title)
+                .setSingleChoiceItems(labels, selected, (dialog, which) -> {
+                    String pos = values[which];
+                    prefConfig.edgeComboPosition = pos;
+                    prefConfig.edgeComboXRatio = -1f;
+                    prefConfig.edgeComboYRatio = -1f;
+                    savePreference(editor -> {
+                        editor.putString(PreferenceConfiguration.STRING_EDGE_COMBO_POSITION, pos);
+                        editor.putFloat(PreferenceConfiguration.FLOAT_EDGE_COMBO_X_RATIO, -1f);
+                        editor.putFloat(PreferenceConfiguration.FLOAT_EDGE_COMBO_Y_RATIO, -1f);
+                    });
+                    dialog.dismiss();
+                    rebuildComboButtons();
+                    applyComboVisibilityAndPosition();
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
+    @NonNull
+    static Set<String> parseEnabledCombos(String raw) {
+        Set<String> result = new LinkedHashSet<>();
+        if (raw == null) {
+            result.addAll(Arrays.asList(PreferenceConfiguration.DEFAULT_EDGE_COMBO_ITEMS.split(",")));
+            return result;
+        }
+        if (raw.trim().isEmpty()) {
+            return result;
+        }
+        for (String token : raw.split(",")) {
+            String trimmed = token.trim();
+            if (!trimmed.isEmpty()) {
+                result.add(trimmed);
+            }
+        }
+        return result;
+    }
+
     private void showCustomizeDialog() {
         Set<String> current = parseEnabledItems(prefConfig.edgeQuickMenuItems);
         CharSequence[] labels = new CharSequence[ALL_ITEM_KEYS.length];
@@ -537,6 +913,7 @@ public class EdgeQuickMenuController {
                     applyCenteredOrClampedPosition();
                     handler.post(this::applyCenteredOrClampedPosition);
                 })
+                .setNeutralButton(R.string.edge_combo_configure, (dialog, which) -> showComboConfigDialog())
                 .setNegativeButton(android.R.string.cancel, null)
                 .show();
     }
