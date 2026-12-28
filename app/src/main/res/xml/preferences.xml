@@ -668,6 +668,21 @@
             app:iconSpaceReserved="false" />
         <CheckBoxPreference
             android:defaultValue="false"
+            android:key="checkbox_enable_app_watcher"
+            android:summary="@string/summary_enable_app_watcher"
+            android:title="@string/title_enable_app_watcher"
+            app:iconSpaceReserved="false" />
+        <EditTextPreference
+            android:defaultValue="47999"
+            android:dependency="checkbox_enable_app_watcher"
+            android:dialogTitle="@string/title_app_watcher_port"
+            android:key="edit_app_watcher_port"
+            android:singleLine="true"
+            android:summary="@string/summary_app_watcher_port"
+            android:title="@string/title_app_watcher_port"
+            app:iconSpaceReserved="false" />
+        <CheckBoxPreference
+            android:defaultValue="false"
             android:key="checkbox_disable_warnings"
             android:summary="@string/summary_checkbox_disable_warnings"
             android:title="@string/title_checkbox_disable_warnings"

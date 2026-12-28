@@ -227,6 +227,48 @@ public class KeyBoardController {
         return handler;
     }
 
+    private float mouseStickSensitivity = KeyBoardMouseStickButton.DEFAULT_SENSITIVITY;
+    private boolean mouseStickInvertY = false;
+
+    public float getMouseStickSensitivity() {
+        return mouseStickSensitivity;
+    }
+
+    public boolean isMouseStickInvertY() {
+        return mouseStickInvertY;
+    }
+
+    public void setMouseStickConfig(float sensitivity, boolean invertY) {
+        this.mouseStickSensitivity = Math.max(2f, Math.min(80f, sensitivity));
+        this.mouseStickInvertY = invertY;
+        for (keyBoardVirtualControllerElement element : elements) {
+            if (element instanceof KeyBoardMouseStickButton) {
+                KeyBoardMouseStickButton stick = (KeyBoardMouseStickButton) element;
+                stick.setSensitivity(this.mouseStickSensitivity);
+                stick.setInvertY(this.mouseStickInvertY);
+            }
+        }
+    }
+
+    public void reloadProfile(String profilePrefName) {
+        KeyBoardControllerConfigurationLoader.setActiveProfileOverride(profilePrefName);
+        KeyBoardControllerConfigurationLoader.loadFromPreferences(this, context);
+        if (shown) {
+            showEnabledElements();
+        }
+    }
+
+    public void enterEditMode() {
+        show();
+        currentMode = ControllerMode.DisableEnableButtons;
+        showElements();
+        showControlButtons(true);
+        buttonConfigure.invalidate();
+        for (keyBoardVirtualControllerElement element : elements) {
+            element.invalidate();
+        }
+    }
+
     public void hide(boolean temporary) {
         for (keyBoardVirtualControllerElement element : elements) {
             element.setVisibility(View.GONE);
@@ -462,6 +504,14 @@ public class KeyBoardController {
                 keyNamesList.add(obj.getString("name") + " (D-Pad)");
             }
 
+            // Add continuous mouse camera stick
+            JSONObject mouseStickObj = new JSONObject();
+            mouseStickObj.put("type", 5);
+            mouseStickObj.put("name", "Mouse Camera (Stick)");
+            mouseStickObj.put("elementId", "mouse_cam_stick");
+            allItemsList.add(mouseStickObj);
+            keyNamesList.add("Mouse Camera (Stick)");
+
             // Load and add custom keys
             android.content.SharedPreferences preferences = context.getSharedPreferences(GameMenu.PREF_NAME, Context.MODE_PRIVATE);
             String value = preferences.getString(GameMenu.KEY_NAME, "");
@@ -562,7 +612,7 @@ public class KeyBoardController {
 
                             // Determine elementId to check for duplicates
                             String elementId;
-                            if (type == 2 || type == 3 || type == 4) { // Rocker, D-Pad, or Custom
+                            if (type == 2 || type == 3 || type == 4 || type == 5) { // Rocker, D-Pad, Custom, or Mouse Stick
                                 elementId = obj.getString("elementId");
                             } else { // Keyboard or Mouse
                                 int code = obj.getInt("code");
@@ -625,6 +675,12 @@ public class KeyBoardController {
                                     this, elementId, context, keys);
                                 addElement(newElement, position.x, position.y, elementSize, elementSize);
                                 
+                            } else if (type == 5) { // Continuous mouse camera stick
+                                newElement = KeyBoardControllerConfigurationLoader.createKeyBoardMouseStickButton(
+                                        this, elementId, context
+                                );
+                                addElement(newElement, position.x, position.y, elementSize, elementSize);
+
                             } else if (type == 3) { // D-pad
                                 newElement = KeyBoardControllerConfigurationLoader.createDiaitalPadButton(
                                     elementId,

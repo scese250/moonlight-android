@@ -38,6 +38,29 @@ import java.util.Set;
 public class KeyBoardControllerConfigurationLoader {
     public static final String OSC_PREFERENCE = "keyboard_axi_list";
     public static final String OSC_PREFERENCE_VALUE = "OSC_Keyboard";
+    private static volatile String activeProfileOverride = null;
+
+    public static void setActiveProfileOverride(String prefName) {
+        activeProfileOverride = (prefName != null && !prefName.trim().isEmpty()) ? prefName.trim() : null;
+    }
+
+    public static String getActiveProfilePrefName(Context context) {
+        if (activeProfileOverride != null) {
+            return activeProfileOverride;
+        }
+        return PreferenceManager.getDefaultSharedPreferences(context).getString(OSC_PREFERENCE, OSC_PREFERENCE_VALUE);
+    }
+
+    public static KeyBoardMouseStickButton createKeyBoardMouseStickButton(
+            final KeyBoardController controller,
+            String elementId,
+            final Context context
+    ) {
+        KeyBoardMouseStickButton stick = new KeyBoardMouseStickButton(controller, elementId, context);
+        stick.setSensitivity(controller.getMouseStickSensitivity());
+        stick.setInvertY(controller.isMouseStickInvertY());
+        return stick;
+    }
 
     private static final Set<Integer> MODIFIER_KEY_CODES = new HashSet<>();
 
@@ -551,7 +574,7 @@ public class KeyBoardControllerConfigurationLoader {
 
     public static void saveProfile(final KeyBoardController controller,
                                    final Context context) {
-        String name = PreferenceManager.getDefaultSharedPreferences(context).getString(OSC_PREFERENCE, OSC_PREFERENCE_VALUE);
+        String name = getActiveProfilePrefName(context);
 
         SharedPreferences.Editor prefEditor = context.getSharedPreferences(name, Activity.MODE_PRIVATE).edit();
 
@@ -567,7 +590,7 @@ public class KeyBoardControllerConfigurationLoader {
     }
 
     public static void loadFromPreferences(final KeyBoardController controller, final Context context) {
-        String name = PreferenceManager.getDefaultSharedPreferences(context).getString(OSC_PREFERENCE, OSC_PREFERENCE_VALUE);
+        String name = getActiveProfilePrefName(context);
 
         SharedPreferences pref = context.getSharedPreferences(name, Activity.MODE_PRIVATE);
 

@@ -17,6 +17,7 @@ import android.widget.Toast;
 import com.limelight.binding.input.GameInputDevice;
 import com.limelight.binding.input.KeyboardTranslator;
 import com.limelight.preferences.PreferenceConfiguration;
+import com.limelight.profiles.AppProfilesDialog;
 import com.limelight.utils.KeyConfigHelper;
 import com.limelight.utils.KeyMapper;
 
@@ -324,6 +325,9 @@ public class GameMenu implements Game.GameMenuCallbacks {
                 ? R.string.game_menu_hide_edge_quick_menu
                 : R.string.game_menu_show_edge_quick_menu), true,
                 game::toggleEdgeQuickMenuVisibility));
+
+        options.add(new MenuOption(getString(R.string.game_menu_app_profiles),
+                () -> AppProfilesDialog.show(game, dialogScreenContext)));
 
         if (dialogScreenContext == game) {
             options.add(new MenuOption(getString(R.string.game_menu_rotate_screen), true,

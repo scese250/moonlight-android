@@ -355,4 +355,16 @@
     <string name="edge_combo_pos_right">Derecha</string>
     <string name="title_edge_combo_position">Posición de botones de combinaciones</string>
     <string name="summary_edge_combo_position">Elige dónde aparecen los botones flotantes de combinaciones al abrir el menú lateral.</string>
+    <string name="title_enable_app_watcher">Cambiar perfiles según programa de Windows</string>
+    <string name="summary_enable_app_watcher">Consulta artemis_watcher.exe en el PC para activar botones automáticamente por app.</string>
+    <string name="title_app_watcher_port">Puerto del helper de Windows</string>
+    <string name="summary_app_watcher_port">Puerto TCP usado por artemis_watcher.exe (por defecto 47999).</string>
+    <string name="game_menu_app_profiles">Perfiles por programa</string>
+    <string name="app_profile_activated">Perfil: %1$s</string>
+    <string name="app_profile_restored">Controles normales restaurados</string>
+    <string name="app_profile_pick_running">Elegir programa abierto en Windows</string>
+    <string name="app_profile_add_manual">Escribir ejecutable manualmente</string>
+    <string name="app_profile_edit_buttons">Editar botones en pantalla</string>
+    <string name="app_profile_no_running">No se recibieron apps abiertas desde artemis_watcher.exe</string>
+    <string name="app_profile_delete">Eliminar</string>
 </resources>

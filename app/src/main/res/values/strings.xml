@@ -790,4 +790,16 @@
     <string name="edge_combo_pos_right">Right side</string>
     <string name="title_edge_combo_position">Floating key combos position</string>
     <string name="summary_edge_combo_position">Choose where floating key combo buttons appear when the side menu opens.</string>
+    <string name="title_enable_app_watcher">Auto-switch profiles by Windows app</string>
+    <string name="summary_enable_app_watcher">Connects to artemis_watcher.exe on the PC to show per-app buttons automatically.</string>
+    <string name="title_app_watcher_port">Windows watcher port</string>
+    <string name="summary_app_watcher_port">TCP port used by artemis_watcher.exe (default 47999).</string>
+    <string name="game_menu_app_profiles">App profiles</string>
+    <string name="app_profile_activated">Profile: %1$s</string>
+    <string name="app_profile_restored">Restored default controls</string>
+    <string name="app_profile_pick_running">Pick running Windows app</string>
+    <string name="app_profile_add_manual">Add executable manually</string>
+    <string name="app_profile_edit_buttons">Edit onscreen buttons</string>
+    <string name="app_profile_no_running">No running apps received from artemis_watcher.exe</string>
+    <string name="app_profile_delete">Delete</string>
 </resources>

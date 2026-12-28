@@ -153,6 +153,9 @@ public class PreferenceConfiguration {
     public static final String STRING_EDGE_COMBO_POSITION = "list_edge_combo_position";
     public static final String FLOAT_EDGE_COMBO_X_RATIO = "float_edge_combo_x_ratio";
     public static final String FLOAT_EDGE_COMBO_Y_RATIO = "float_edge_combo_y_ratio";
+    public static final String CHECKBOX_ENABLE_APP_WATCHER = "checkbox_enable_app_watcher";
+    public static final String STRING_APP_WATCHER_PORT = "edit_app_watcher_port";
+    public static final String STRING_APP_WATCHER_RULES = "string_app_watcher_rules";
     public static final String DEFAULT_EDGE_QUICK_MENU_ITEMS =
             "multi_touch,absolute_touch,trackpad_natural,keyboard,voice_bar,enter";
     public static final String DEFAULT_EDGE_QUICK_MENU_SIDE = "right";
@@ -299,6 +302,9 @@ public class PreferenceConfiguration {
     public String edgeComboPosition = DEFAULT_EDGE_COMBO_POSITION;
     public float edgeComboXRatio = -1f;
     public float edgeComboYRatio = -1f;
+    public boolean enableAppWatcher = false;
+    public int appWatcherPort = 47999;
+    public String appWatcherRulesJson = "";
 
     public boolean hasGeminiApiKey() {
         return geminiApiKey != null && !geminiApiKey.trim().isEmpty();
@@ -1058,6 +1064,15 @@ private static int getFramePacingValue(Context context) {
                 : DEFAULT_EDGE_COMBO_POSITION;
         config.edgeComboXRatio = prefs.getFloat(FLOAT_EDGE_COMBO_X_RATIO, -1f);
         config.edgeComboYRatio = prefs.getFloat(FLOAT_EDGE_COMBO_Y_RATIO, -1f);
+        config.enableAppWatcher = prefs.getBoolean(CHECKBOX_ENABLE_APP_WATCHER, false);
+        try {
+            String rawPort = prefs.getString(STRING_APP_WATCHER_PORT, "47999");
+            int parsedPort = rawPort != null ? Integer.parseInt(rawPort.trim()) : 47999;
+            config.appWatcherPort = (parsedPort > 0 && parsedPort <= 65535) ? parsedPort : 47999;
+        } catch (NumberFormatException ignored) {
+            config.appWatcherPort = 47999;
+        }
+        config.appWatcherRulesJson = prefs.getString(STRING_APP_WATCHER_RULES, "");
 
         config.enableKeyboardSquare=prefs.getBoolean("checkbox_enable_keyboard_square",false);
 

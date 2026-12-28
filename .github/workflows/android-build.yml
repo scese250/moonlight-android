@@ -56,7 +56,7 @@ jobs:
         run: chmod +x gradlew
 
       - name: Run keyboard and input unit tests
-        run: ./gradlew testNonRoot_gameDebugUnitTest --tests "com.limelight.ui.*" --tests "com.limelight.binding.input.virtual_controller.keyboard.*" --no-daemon --stacktrace
+        run: ./gradlew testNonRoot_gameDebugUnitTest --tests "com.limelight.ui.*" --tests "com.limelight.binding.input.virtual_controller.keyboard.*" --tests "com.limelight.profiles.AppWatcherClientTest" --no-daemon --stacktrace
 
       - name: Build arm64 Debug APK
         run: ./gradlew assembleNonRoot_gameDebug -PciVersionCode=$((57 + ${{ github.run_number }})) --no-daemon --stacktrace

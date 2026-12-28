@@ -39,6 +39,8 @@ import com.limelight.nvstream.input.MouseButtonPacket;
 import com.limelight.nvstream.jni.MoonBridge;
 import com.limelight.preferences.GlPreferences;
 import com.limelight.preferences.PreferenceConfiguration;
+import com.limelight.profiles.AppWatcherClient;
+import com.limelight.profiles.AppWatcherRule;
 import com.limelight.profiles.ProfilesManager;
 import com.limelight.ui.EdgeQuickMenuController;
 import com.limelight.ui.ExternalControllerView;
@@ -309,6 +311,18 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     private ImageButton floatingMenuButton;
     private EdgeQuickMenuController edgeQuickMenuController;
     private int currentMouseMode = 0;
+
+    private final AppWatcherClient appWatcherClient = new AppWatcherClient();
+    private String lastDetectedWindowsExe = "";
+    private String activeRuleId = null;
+    private boolean hasBaselineSnapshot = false;
+    private int baselineMouseMode = 0;
+    private boolean baselineShowEdgeMenu = false;
+    private String baselineComboItems = PreferenceConfiguration.DEFAULT_EDGE_COMBO_ITEMS;
+    private String baselineComboPosition = PreferenceConfiguration.DEFAULT_EDGE_COMBO_POSITION;
+    private boolean baselineComboVisible = true;
+    private boolean baselineVirtualControllerShown = false;
+    private boolean baselineKeyBoardControllerShown = false;
     private ImageButton overlayToggleButton;
     private float floatingButtonDX, floatingButtonDY;
     private boolean isButtonMoving = false;
@@ -1733,6 +1747,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         if (keyBoardLayoutController != null) {
             keyBoardLayoutController.stopTranscribeLive();
         }
+        appWatcherClient.stop();
 
         if (lowLatencyWifiLock != null) {
             lowLatencyWifiLock.release();
@@ -1804,6 +1819,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         if(keyBoardLayoutController!=null){
             keyBoardLayoutController.hide();
         }
+        appWatcherClient.stop();
 
         if (conn != null) {
             int videoFormat = decoderRenderer.getActiveVideoFormat();
@@ -3858,6 +3874,8 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                 // Update GameManager state to indicate we're in game
                 UiHelper.notifyStreamConnected(Game.this);
 
+                startAppWatcherIfEnabled();
+
                 // Sync local clipboard to host
                 handleFocusChange(true);
 
@@ -4472,6 +4490,163 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         } else {
             sendKeys(new short[]{KeyboardTranslator.VK_RETURN});
         }
+    }
+
+    public String getLastDetectedWindowsExe() {
+        return lastDetectedWindowsExe;
+    }
+
+    public String getAppWatcherRulesJson() {
+        return prefConfig != null ? prefConfig.appWatcherRulesJson : "";
+    }
+
+    public void saveAppWatcherRules(List<AppWatcherRule> rules) {
+        String json = AppWatcherClient.serializeRules(rules);
+        prefConfig.appWatcherRulesJson = json;
+        ProfilesManager.getInstance().getOverlayingSharedPreferences(this)
+                .edit()
+                .putString(PreferenceConfiguration.STRING_APP_WATCHER_RULES, json)
+                .apply();
+    }
+
+    public void fetchRunningWindowsApps(AppWatcherClient.RunningAppsCallback callback) {
+        if (host == null || host.isEmpty()) {
+            callback.onResult(new ArrayList<>());
+            return;
+        }
+        appWatcherClient.fetchRunningApps(host, prefConfig.appWatcherPort, callback);
+    }
+
+    private void startAppWatcherIfEnabled() {
+        if (prefConfig == null || !prefConfig.enableAppWatcher || host == null || host.isEmpty()) {
+            return;
+        }
+        appWatcherClient.start(host, prefConfig.appWatcherPort, app -> {
+            lastDetectedWindowsExe = app.exe;
+            List<AppWatcherRule> rules = AppWatcherClient.parseRules(prefConfig.appWatcherRulesJson);
+            AppWatcherRule matched = AppWatcherClient.resolveRule(rules, app.exe, app.title);
+            if (matched != null) {
+                if (!matched.id.equals(activeRuleId)) {
+                    applyAppWatcherRuleNow(matched);
+                }
+            } else {
+                // Immediately hide all game overlays and restore exact baseline state
+                restoreBaselineControls();
+            }
+        });
+    }
+
+    private void captureBaselineIfNeeded() {
+        if (hasBaselineSnapshot) {
+            return;
+        }
+        hasBaselineSnapshot = true;
+        baselineMouseMode = currentMouseMode;
+        baselineShowEdgeMenu = prefConfig.showEdgeQuickMenu;
+        baselineComboItems = prefConfig.edgeComboItems;
+        baselineComboPosition = prefConfig.edgeComboPosition;
+        baselineComboVisible = prefConfig.edgeComboVisible;
+        baselineVirtualControllerShown = (virtualController != null && prefConfig.onscreenController);
+        baselineKeyBoardControllerShown = (keyBoardController != null && keyBoardController.shown);
+    }
+
+    public void applyAppWatcherRuleNow(AppWatcherRule rule) {
+        captureBaselineIfNeeded();
+        activeRuleId = rule.id;
+
+        if (rule.mouseMode >= 0 && allowChangeMouseMode) {
+            applyMouseMode(rule.mouseMode);
+        }
+
+        if (rule.showVirtualController) {
+            if (virtualController == null && !isOnExternalDisplay()) {
+                initVirtualController();
+            } else if (virtualController != null) {
+                virtualController.show();
+            }
+        } else if (virtualController != null) {
+            virtualController.hide();
+        }
+
+        if (rule.showKeyBoardController) {
+            if (keyBoardController == null) {
+                initKeyboardController();
+            }
+            keyBoardController.setMouseStickConfig(
+                    rule.mouseStickSensitivity > 0 ? rule.mouseStickSensitivity : 18f,
+                    rule.mouseStickInvertY
+            );
+            keyBoardController.reloadProfile(rule.getLayoutPrefName());
+            keyBoardController.show();
+        } else if (keyBoardController != null) {
+            keyBoardController.hide();
+        }
+
+        if (edgeQuickMenuController != null) {
+            if (rule.comboItems != null && !rule.comboItems.trim().isEmpty()) {
+                prefConfig.edgeComboItems = rule.comboItems.trim();
+            }
+            if (rule.comboPosition != null && !rule.comboPosition.trim().isEmpty()) {
+                prefConfig.edgeComboPosition = rule.comboPosition.trim();
+            }
+            prefConfig.edgeComboVisible = rule.comboVisible;
+            edgeQuickMenuController.setVisible(rule.showEdgeQuickMenu);
+            edgeQuickMenuController.applyVisibilityAndItems();
+            edgeQuickMenuController.refreshActiveStates();
+        }
+
+        Toast.makeText(this, getString(R.string.app_profile_activated, rule.getDisplayName()), Toast.LENGTH_SHORT).show();
+    }
+
+    public void editButtonsForRule(AppWatcherRule rule) {
+        captureBaselineIfNeeded();
+        activeRuleId = rule.id;
+        if (keyBoardController == null) {
+            initKeyboardController();
+        }
+        keyBoardController.setMouseStickConfig(
+                rule.mouseStickSensitivity > 0 ? rule.mouseStickSensitivity : 18f,
+                rule.mouseStickInvertY
+        );
+        keyBoardController.reloadProfile(rule.getLayoutPrefName());
+        keyBoardController.enterEditMode();
+    }
+
+    public void restoreBaselineControls() {
+        if (!hasBaselineSnapshot) {
+            return;
+        }
+        hasBaselineSnapshot = false;
+        activeRuleId = null;
+
+        if (virtualController != null) {
+            if (baselineVirtualControllerShown) {
+                virtualController.show();
+            } else {
+                virtualController.hide();
+            }
+        }
+        if (keyBoardController != null) {
+            if (baselineKeyBoardControllerShown) {
+                keyBoardController.reloadProfile(null);
+                keyBoardController.show();
+            } else {
+                keyBoardController.hide();
+                keyBoardController.reloadProfile(null);
+            }
+        }
+        if (allowChangeMouseMode) {
+            applyMouseMode(baselineMouseMode);
+        }
+        prefConfig.edgeComboItems = baselineComboItems;
+        prefConfig.edgeComboPosition = baselineComboPosition;
+        prefConfig.edgeComboVisible = baselineComboVisible;
+        if (edgeQuickMenuController != null) {
+            edgeQuickMenuController.setVisible(baselineShowEdgeMenu);
+            edgeQuickMenuController.applyVisibilityAndItems();
+            edgeQuickMenuController.refreshActiveStates();
+        }
+        Toast.makeText(this, R.string.app_profile_restored, Toast.LENGTH_SHORT).show();
     }
 
     public void toggleHUD() {
