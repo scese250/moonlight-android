@@ -50,6 +50,10 @@ public class AppWatcherClient {
         void onActiveAppChanged(@NonNull AppInfo app);
     }
 
+    public interface StatusListener {
+        void onPollStatus(boolean connected, @Nullable AppInfo app, @Nullable String error);
+    }
+
     public interface RunningAppsCallback {
         void onResult(@NonNull List<AppInfo> apps);
     }
@@ -61,6 +65,8 @@ public class AppWatcherClient {
     private ScheduledExecutorService scheduler;
     private String lastExe = null;
     private String lastTitle = null;
+    private Boolean lastConnected = null;
+    private String lastError = null;
 
     public AppWatcherClient() {
         this.httpClient = new OkHttpClient.Builder()
@@ -70,9 +76,16 @@ public class AppWatcherClient {
     }
 
     public void start(@NonNull String host, int port, @NonNull Listener listener) {
+        start(host, port, listener, null);
+    }
+
+    public void start(@NonNull String host, int port, @NonNull Listener listener, @Nullable StatusListener statusListener) {
         stop();
         final String cleanHost = host.trim();
         if (cleanHost.isEmpty()) {
+            if (statusListener != null) {
+                mainHandler.post(() -> statusListener.onPollStatus(false, null, "Host vacio"));
+            }
             return;
         }
         final int safePort = (port > 0 && port <= 65535) ? port : DEFAULT_PORT;
@@ -81,6 +94,8 @@ public class AppWatcherClient {
         running.set(true);
         lastExe = null;
         lastTitle = null;
+        lastConnected = null;
+        lastError = null;
         scheduler = Executors.newSingleThreadScheduledExecutor();
         scheduler.scheduleWithFixedDelay(() -> {
             if (!running.get()) {
@@ -89,12 +104,15 @@ public class AppWatcherClient {
             Request req = new Request.Builder().url(url).build();
             try (Response resp = httpClient.newCall(req).execute()) {
                 if (!resp.isSuccessful() || resp.body() == null) {
+                    notifyStatus(statusListener, false, null, "HTTP " + resp.code());
                     return;
                 }
                 AppInfo info = parseActiveApp(resp.body().string());
                 if (info == null || info.exe.isEmpty()) {
+                    notifyStatus(statusListener, true, null, null);
                     return;
                 }
+                notifyStatus(statusListener, true, info, null);
                 if (!info.exe.equals(lastExe) || !info.title.equals(lastTitle)) {
                     lastExe = info.exe;
                     lastTitle = info.title;
@@ -104,10 +122,32 @@ public class AppWatcherClient {
                         }
                     });
                 }
-            } catch (Exception ignored) {
-                // Helper not running on PC; stay silent.
+            } catch (Exception e) {
+                String msg = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
+                notifyStatus(statusListener, false, null, msg);
             }
         }, 250, POLL_INTERVAL_MS, TimeUnit.MILLISECONDS);
+    }
+
+    private void notifyStatus(@Nullable StatusListener statusListener,
+                              boolean connected,
+                              @Nullable AppInfo app,
+                              @Nullable String error) {
+        if (statusListener == null) {
+            return;
+        }
+        boolean changed = (lastConnected == null || lastConnected != connected)
+                || (error != null && !error.equals(lastError))
+                || (error == null && lastError != null);
+        if (changed) {
+            lastConnected = connected;
+            lastError = error;
+            mainHandler.post(() -> {
+                if (running.get()) {
+                    statusListener.onPollStatus(connected, app, error);
+                }
+            });
+        }
     }
 
     public void stop() {
@@ -118,6 +158,8 @@ public class AppWatcherClient {
         }
         lastExe = null;
         lastTitle = null;
+        lastConnected = null;
+        lastError = null;
     }
 
     public void fetchRunningApps(@NonNull String host, int port, @NonNull RunningAppsCallback callback) {
@@ -193,6 +235,25 @@ public class AppWatcherClient {
         } catch (Exception ignored) {
         }
         return result;
+    }
+
+    public static boolean matchesRule(@Nullable AppWatcherRule rule,
+                                      @Nullable String exe,
+                                      @Nullable String title) {
+        if (rule == null || rule.exeName == null || exe == null || exe.trim().isEmpty()) {
+            return false;
+        }
+        String ruleExe = rule.exeName.trim().toLowerCase(Locale.ROOT);
+        String normExe = exe.trim().toLowerCase(Locale.ROOT);
+        if (!ruleExe.equals(normExe)) {
+            return false;
+        }
+        String filter = rule.titleFilter != null ? rule.titleFilter.trim().toLowerCase(Locale.ROOT) : "";
+        if (filter.isEmpty()) {
+            return true;
+        }
+        String normTitle = title != null ? title.trim().toLowerCase(Locale.ROOT) : "";
+        return normTitle.contains(filter);
     }
 
     @Nullable

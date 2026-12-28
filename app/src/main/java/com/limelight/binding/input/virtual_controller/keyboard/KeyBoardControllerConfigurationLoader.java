@@ -577,8 +577,12 @@ public class KeyBoardControllerConfigurationLoader {
         String name = getActiveProfilePrefName(context);
 
         SharedPreferences.Editor prefEditor = context.getSharedPreferences(name, Activity.MODE_PRIVATE).edit();
+        boolean hasMouseStick = false;
 
         for (keyBoardVirtualControllerElement element : controller.getElements()) {
+            if (element instanceof KeyBoardMouseStickButton) {
+                hasMouseStick = true;
+            }
             String prefKey = "" + element.elementId;
             try {
                 prefEditor.putString(prefKey, element.getConfiguration().toString());
@@ -586,6 +590,7 @@ public class KeyBoardControllerConfigurationLoader {
                 e.printStackTrace();
             }
         }
+        prefEditor.putBoolean("_has_mouse_cam_stick", hasMouseStick);
         prefEditor.apply();
     }
 
@@ -593,6 +598,22 @@ public class KeyBoardControllerConfigurationLoader {
         String name = getActiveProfilePrefName(context);
 
         SharedPreferences pref = context.getSharedPreferences(name, Activity.MODE_PRIVATE);
+
+        if (pref.getBoolean("_has_mouse_cam_stick", false)) {
+            boolean alreadyExists = false;
+            for (keyBoardVirtualControllerElement el : controller.getElements()) {
+                if ("mouse_cam_stick".equals(el.elementId)) {
+                    alreadyExists = true;
+                    break;
+                }
+            }
+            if (!alreadyExists) {
+                DisplayMetrics screen = context.getResources().getDisplayMetrics();
+                int size = Math.max(80, (int) (screen.heightPixels * 0.25f));
+                KeyBoardMouseStickButton stick = createKeyBoardMouseStickButton(controller, "mouse_cam_stick", context);
+                controller.addElement(stick, screen.widthPixels / 2, screen.heightPixels / 2, size, size);
+            }
+        }
 
         for (keyBoardVirtualControllerElement element : controller.getElements()) {
             String prefKey = "" + element.elementId;

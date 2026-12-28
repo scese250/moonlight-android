@@ -22,6 +22,8 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.widget.Button;
 import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
+import android.widget.LinearLayout;
 import android.widget.Toast;
 
 import com.limelight.Game;
@@ -73,6 +75,12 @@ public class KeyBoardController {
     private Button buttonConfigure = null;
     private Button buttonClearAll = null;
     private Button buttonAddKeys = null;
+    private HorizontalScrollView editToolbarScroll = null;
+    private LinearLayout editToolbar = null;
+    private Button buttonModeMove = null;
+    private Button buttonModeResize = null;
+    private Button buttonModeToggle = null;
+    private Button buttonSaveExit = null;
 
     private Vibrator vibrator;
     private List<keyBoardVirtualControllerElement> elements = new ArrayList<>();
@@ -157,43 +165,47 @@ public class KeyBoardController {
         buttonConfigure.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                String message;
-
                 if (currentMode == ControllerMode.Active) {
-                    currentMode = ControllerMode.DisableEnableButtons;
-                    showElements();
-                    showControlButtons(true);
-                    message = context.getString(R.string.configuration_mode_disable_enable_buttons);
-                } else if (currentMode == ControllerMode.DisableEnableButtons) {
-                    currentMode = ControllerMode.MoveButtons;
-                    showEnabledElements();
-                    showControlButtons(false);
-                    message = context.getString(R.string.configuration_mode_move_buttons);
-                } else if (currentMode == ControllerMode.MoveButtons) {
-                    currentMode = ControllerMode.ResizeButtons;
-                    message = context.getString(R.string.configuration_mode_resize_buttons);
+                    enterEditMode();
                 } else {
-                    currentMode = ControllerMode.Active;
-                    KeyBoardControllerConfigurationLoader.saveProfile(KeyBoardController.this, context);
-                    message = context.getString(R.string.configuration_mode_exiting);
-                }
-
-                Toast.makeText(context, message, Toast.LENGTH_SHORT).show();
-
-                buttonConfigure.invalidate();
-
-                for (keyBoardVirtualControllerElement element : elements) {
-                    element.invalidate();
+                    exitEditMode(true);
                 }
             }
         });
 
+        editToolbarScroll = new HorizontalScrollView(context);
+        editToolbarScroll.setHorizontalScrollBarEnabled(false);
+        editToolbarScroll.setVisibility(View.GONE);
+
+        editToolbar = new LinearLayout(context);
+        editToolbar.setOrientation(LinearLayout.HORIZONTAL);
+        editToolbar.setGravity(Gravity.CENTER_VERTICAL);
+        editToolbar.setBackgroundColor(Color.argb(215, 22, 26, 32));
+        int barPadH = dpToPx(6);
+        int barPadV = dpToPx(4);
+        editToolbar.setPadding(barPadH, barPadV, barPadH, barPadV);
+        editToolbarScroll.addView(editToolbar);
+
+        // Add Keys button
+        buttonAddKeys = createToolbarButton("+ Botones");
+        buttonAddKeys.setOnClickListener(v -> showKeySelectionDialog());
+        editToolbar.addView(buttonAddKeys);
+
+        // Mode buttons
+        buttonModeMove = createToolbarButton("Mover");
+        buttonModeMove.setOnClickListener(v -> setEditMode(ControllerMode.MoveButtons));
+        editToolbar.addView(buttonModeMove);
+
+        buttonModeResize = createToolbarButton("Tamano");
+        buttonModeResize.setOnClickListener(v -> setEditMode(ControllerMode.ResizeButtons));
+        editToolbar.addView(buttonModeResize);
+
+        buttonModeToggle = createToolbarButton("Ocultar");
+        buttonModeToggle.setOnClickListener(v -> setEditMode(ControllerMode.DisableEnableButtons));
+        editToolbar.addView(buttonModeToggle);
+
         // Clear All button
-        buttonClearAll = new Button(context);
-        buttonClearAll.setBackgroundColor(Color.DKGRAY);
-        buttonClearAll.setText(context.getString(R.string.keyboard_clear_all));
-        buttonClearAll.setAlpha(0.7f);
-        buttonClearAll.setVisibility(View.GONE);
+        buttonClearAll = createToolbarButton("Limpiar");
         buttonClearAll.setOnClickListener(v -> {
             AlertDialog.Builder builder = new AlertDialog.Builder(context);
             builder.setTitle(context.getString(R.string.keyboard_clear_all_confirm_title));
@@ -211,14 +223,13 @@ public class KeyBoardController {
             builder.setNegativeButton(context.getString(R.string.no), null);
             builder.show();
         });
+        editToolbar.addView(buttonClearAll);
 
-        // Add Keys button
-        buttonAddKeys = new Button(context);
-        buttonAddKeys.setBackgroundColor(Color.DKGRAY);
-        buttonAddKeys.setText(context.getString(R.string.keyboard_add_keys));
-        buttonAddKeys.setAlpha(0.7f);
-        buttonAddKeys.setVisibility(View.GONE);
-        buttonAddKeys.setOnClickListener(v -> showKeySelectionDialog());
+        // Save & Exit button
+        buttonSaveExit = createToolbarButton("Guardar");
+        buttonSaveExit.setBackgroundColor(Color.rgb(34, 120, 74));
+        buttonSaveExit.setOnClickListener(v -> exitEditMode(true));
+        editToolbar.addView(buttonSaveExit);
 
         refreshLayout();
     }
@@ -250,11 +261,90 @@ public class KeyBoardController {
         }
     }
 
+    private int dpToPx(int dp) {
+        return Math.round(dp * context.getResources().getDisplayMetrics().density);
+    }
+
+    private Button createToolbarButton(String label) {
+        Button btn = new Button(context);
+        btn.setText(label);
+        btn.setAllCaps(false);
+        btn.setTextColor(Color.WHITE);
+        btn.setTextSize(12f);
+        btn.setBackgroundColor(Color.rgb(62, 68, 78));
+        btn.setMinWidth(0);
+        btn.setMinimumWidth(0);
+        btn.setMinHeight(0);
+        btn.setMinimumHeight(0);
+        int padH = dpToPx(10);
+        int padV = dpToPx(6);
+        btn.setPadding(padH, padV, padH, padV);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+        );
+        lp.leftMargin = dpToPx(4);
+        lp.rightMargin = dpToPx(4);
+        btn.setLayoutParams(lp);
+        return btn;
+    }
+
+    private void updateToolbarModeHighlight() {
+        int activeColor = Color.rgb(33, 118, 199);
+        int idleColor = Color.rgb(62, 68, 78);
+        if (buttonModeMove != null) {
+            buttonModeMove.setBackgroundColor(currentMode == ControllerMode.MoveButtons ? activeColor : idleColor);
+        }
+        if (buttonModeResize != null) {
+            buttonModeResize.setBackgroundColor(currentMode == ControllerMode.ResizeButtons ? activeColor : idleColor);
+        }
+        if (buttonModeToggle != null) {
+            buttonModeToggle.setBackgroundColor(currentMode == ControllerMode.DisableEnableButtons ? activeColor : idleColor);
+        }
+    }
+
+    private void setEditMode(ControllerMode mode) {
+        currentMode = mode;
+        if (mode == ControllerMode.DisableEnableButtons) {
+            showElements();
+            Toast.makeText(context, "Toca un boton para mostrar u ocultar", Toast.LENGTH_SHORT).show();
+        } else if (mode == ControllerMode.MoveButtons) {
+            showEnabledElements();
+            Toast.makeText(context, "Arrastra los botones para moverlos", Toast.LENGTH_SHORT).show();
+        } else if (mode == ControllerMode.ResizeButtons) {
+            showEnabledElements();
+            Toast.makeText(context, "Arrastra los botones para cambiar el tamano", Toast.LENGTH_SHORT).show();
+        }
+        updateToolbarModeHighlight();
+        buttonConfigure.invalidate();
+        for (keyBoardVirtualControllerElement element : elements) {
+            element.invalidate();
+        }
+    }
+
+    public void exitEditMode(boolean save) {
+        currentMode = ControllerMode.Active;
+        if (save) {
+            KeyBoardControllerConfigurationLoader.saveProfile(KeyBoardController.this, context);
+            Toast.makeText(context, "Perfil de botones guardado", Toast.LENGTH_SHORT).show();
+        }
+        showControlButtons(false);
+        showEnabledElements();
+        updateToolbarModeHighlight();
+        buttonConfigure.invalidate();
+        for (keyBoardVirtualControllerElement element : elements) {
+            element.invalidate();
+        }
+    }
+
     public void reloadProfile(String profilePrefName) {
         KeyBoardControllerConfigurationLoader.setActiveProfileOverride(profilePrefName);
-        KeyBoardControllerConfigurationLoader.loadFromPreferences(this, context);
-        if (shown) {
-            showEnabledElements();
+        boolean wasShown = shown;
+        refreshLayout();
+        if (wasShown) {
+            show();
+        } else {
+            hide(false);
         }
     }
 
@@ -263,10 +353,12 @@ public class KeyBoardController {
         currentMode = ControllerMode.DisableEnableButtons;
         showElements();
         showControlButtons(true);
+        updateToolbarModeHighlight();
         buttonConfigure.invalidate();
         for (keyBoardVirtualControllerElement element : elements) {
             element.invalidate();
         }
+        Toast.makeText(context, "Usa la barra superior: + Botones, Mover, Tamano y Guardar", Toast.LENGTH_SHORT).show();
     }
 
     public void hide(boolean temporary) {
@@ -275,6 +367,9 @@ public class KeyBoardController {
         }
 
         buttonConfigure.setVisibility(View.GONE);
+        if (editToolbarScroll != null) {
+            editToolbarScroll.setVisibility(View.GONE);
+        }
         if (!temporary) {
             shown = false;
         };
@@ -327,8 +422,7 @@ public class KeyBoardController {
         elements.clear();
 
         frame_layout.removeView(buttonConfigure);
-        frame_layout.removeView(buttonClearAll);
-        frame_layout.removeView(buttonAddKeys);
+        frame_layout.removeView(editToolbarScroll);
     }
 
     public void setOpacity(int opacity) {
@@ -367,34 +461,14 @@ public class KeyBoardController {
         configParams.topMargin = 15;
         frame_layout.addView(buttonConfigure, configParams);
 
-        // Measure the widths of both buttons
-        buttonClearAll.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
-        buttonAddKeys.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
-        int clearAllWidth = buttonClearAll.getMeasuredWidth();
-        int addKeysWidth = buttonAddKeys.getMeasuredWidth();
-        
-        // Calculate center positions
-        int totalWidth = clearAllWidth + addKeysWidth + 3; // 3 pixels spacing
-        int screenCenter = screen.widthPixels / 2;
-        int startX = screenCenter - (totalWidth / 2);
-
-        // Clear All button
-        FrameLayout.LayoutParams clearParams = new FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.WRAP_CONTENT,
-            FrameLayout.LayoutParams.WRAP_CONTENT
+        // Floating labeled toolbar centered at top (shown in edit modes)
+        FrameLayout.LayoutParams toolbarParams = new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP | Gravity.CENTER_HORIZONTAL
         );
-        clearParams.leftMargin = startX;
-        clearParams.topMargin = 15;
-        frame_layout.addView(buttonClearAll, clearParams);
-
-        // Add Keys button
-        FrameLayout.LayoutParams addParams = new FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.WRAP_CONTENT,
-            FrameLayout.LayoutParams.WRAP_CONTENT
-        );
-        addParams.leftMargin = startX + clearAllWidth + 3; // Position right after Clear All with 3px spacing
-        addParams.topMargin = 15;
-        frame_layout.addView(buttonAddKeys, addParams);
+        toolbarParams.topMargin = dpToPx(10);
+        frame_layout.addView(editToolbarScroll, toolbarParams);
 
         // Apply default layout
         KeyBoardControllerConfigurationLoader.createDefaultLayout(this, context, conn);
@@ -449,8 +523,9 @@ public class KeyBoardController {
 
     private void showControlButtons(boolean show) {
         int visibility = show ? View.VISIBLE : View.GONE;
-        buttonClearAll.setVisibility(visibility);
-        buttonAddKeys.setVisibility(visibility);
+        if (editToolbarScroll != null) {
+            editToolbarScroll.setVisibility(visibility);
+        }
     }
 
     private void showKeySelectionDialog() {

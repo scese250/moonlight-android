@@ -314,6 +314,9 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 
     private final AppWatcherClient appWatcherClient = new AppWatcherClient();
     private String lastDetectedWindowsExe = "";
+    private String lastDetectedWindowsTitle = "";
+    private boolean appWatcherConnected = false;
+    private String appWatcherLastError = "";
     private String activeRuleId = null;
     private boolean hasBaselineSnapshot = false;
     private int baselineMouseMode = 0;
@@ -4496,6 +4499,48 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         return lastDetectedWindowsExe;
     }
 
+    public boolean isAppWatcherEnabled() {
+        return prefConfig != null && prefConfig.enableAppWatcher;
+    }
+
+    public void setAppWatcherEnabled(boolean enabled) {
+        if (prefConfig == null) {
+            return;
+        }
+        prefConfig.enableAppWatcher = enabled;
+        ProfilesManager.getInstance().getOverlayingSharedPreferences(this)
+                .edit()
+                .putBoolean(PreferenceConfiguration.CHECKBOX_ENABLE_APP_WATCHER, enabled)
+                .apply();
+        if (enabled) {
+            startAppWatcherIfEnabled();
+        } else {
+            appWatcherClient.stop();
+            appWatcherConnected = false;
+            appWatcherLastError = "";
+            lastDetectedWindowsExe = "";
+            lastDetectedWindowsTitle = "";
+            restoreBaselineControls();
+        }
+    }
+
+    public String getAppWatcherStatusText() {
+        if (!isAppWatcherEnabled()) {
+            return "Deteccion desactivada";
+        }
+        int port = prefConfig != null ? prefConfig.appWatcherPort : AppWatcherClient.DEFAULT_PORT;
+        if (appWatcherConnected) {
+            if (lastDetectedWindowsExe != null && !lastDetectedWindowsExe.isEmpty()) {
+                return "Conectado - Ventana activa: " + lastDetectedWindowsExe;
+            }
+            return "Conectado al PC (puerto " + port + ")";
+        }
+        if (appWatcherLastError != null && !appWatcherLastError.isEmpty()) {
+            return "Sin conexion (" + host + ":" + port + "): " + appWatcherLastError;
+        }
+        return "Conectando con el PC (" + host + ":" + port + ")...";
+    }
+
     public String getAppWatcherRulesJson() {
         return prefConfig != null ? prefConfig.appWatcherRulesJson : "";
     }
@@ -4507,6 +4552,26 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                 .edit()
                 .putString(PreferenceConfiguration.STRING_APP_WATCHER_RULES, json)
                 .apply();
+    }
+
+    public boolean isRuleMatchingCurrentApp(AppWatcherRule rule) {
+        return AppWatcherClient.matchesRule(rule, lastDetectedWindowsExe, lastDetectedWindowsTitle);
+    }
+
+    public void onAppWatcherRuleSaved(List<AppWatcherRule> rules, AppWatcherRule savedRule) {
+        saveAppWatcherRules(rules);
+        if (isAppWatcherEnabled() && isRuleMatchingCurrentApp(savedRule)) {
+            applyAppWatcherRuleNow(savedRule);
+        } else if (savedRule.id.equals(activeRuleId)) {
+            restoreBaselineControls();
+        }
+    }
+
+    public void onAppWatcherRuleDeleted(List<AppWatcherRule> rules, AppWatcherRule deletedRule) {
+        saveAppWatcherRules(rules);
+        if (deletedRule.id.equals(activeRuleId)) {
+            restoreBaselineControls();
+        }
     }
 
     public void fetchRunningWindowsApps(AppWatcherClient.RunningAppsCallback callback) {
@@ -4523,6 +4588,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         }
         appWatcherClient.start(host, prefConfig.appWatcherPort, app -> {
             lastDetectedWindowsExe = app.exe;
+            lastDetectedWindowsTitle = app.title;
             List<AppWatcherRule> rules = AppWatcherClient.parseRules(prefConfig.appWatcherRulesJson);
             AppWatcherRule matched = AppWatcherClient.resolveRule(rules, app.exe, app.title);
             if (matched != null) {
@@ -4532,6 +4598,13 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             } else {
                 // Immediately hide all game overlays and restore exact baseline state
                 restoreBaselineControls();
+            }
+        }, (connected, app, error) -> {
+            appWatcherConnected = connected;
+            appWatcherLastError = error != null ? error : "";
+            if (connected && app != null) {
+                lastDetectedWindowsExe = app.exe;
+                lastDetectedWindowsTitle = app.title;
             }
         });
     }

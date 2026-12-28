@@ -101,6 +101,22 @@ public class EdgeQuickMenuController {
             new KeyComboPreset("win", "Win", new short[]{KeyboardTranslator.VK_LWIN})
     };
 
+    public static String[] getComboPresetKeys() {
+        String[] keys = new String[ALL_COMBO_PRESETS.length];
+        for (int i = 0; i < ALL_COMBO_PRESETS.length; i++) {
+            keys[i] = ALL_COMBO_PRESETS[i].key;
+        }
+        return keys;
+    }
+
+    public static String[] getComboPresetLabels() {
+        String[] labels = new String[ALL_COMBO_PRESETS.length];
+        for (int i = 0; i < ALL_COMBO_PRESETS.length; i++) {
+            labels[i] = ALL_COMBO_PRESETS[i].label;
+        }
+        return labels;
+    }
+
     private static final long LONG_PRESS_DRAG_MS = 280;
     private static final int MAX_ROWS_PER_COLUMN_CAP = 5;
 

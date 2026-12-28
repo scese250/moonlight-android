@@ -6,8 +6,10 @@ import java.util.Arrays;
 import java.util.List;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 public class AppWatcherClientTest {
 
@@ -83,5 +85,22 @@ public class AppWatcherClientTest {
         assertEquals("alt_enter,esc", r.comboItems);
         assertEquals("top", r.comboPosition);
         assertEquals(false, r.comboVisible);
+    }
+
+    @Test
+    public void matchesRule_respectsExeAndTitleFilter() {
+        AppWatcherRule generic = new AppWatcherRule();
+        generic.exeName = "game.exe";
+        generic.titleFilter = "";
+
+        AppWatcherRule specific = new AppWatcherRule();
+        specific.exeName = "game.exe";
+        specific.titleFilter = "battle";
+
+        assertTrue(AppWatcherClient.matchesRule(generic, "GAME.EXE", "Menu"));
+        assertFalse(AppWatcherClient.matchesRule(generic, "other.exe", "Menu"));
+        assertTrue(AppWatcherClient.matchesRule(specific, "game.exe", "Battle Arena"));
+        assertFalse(AppWatcherClient.matchesRule(specific, "game.exe", "Main Menu"));
+        assertFalse(AppWatcherClient.matchesRule(specific, "", "Battle Arena"));
     }
 }
